@@ -357,7 +357,7 @@ public final class DashboardActivity extends Activity {
         private static final int WARNING = 0xfff1c21b;
         private static final int CAUTION = 0xffff832b;
         private static final int ERROR = 0xffff8389; // Red 40
-        private static final int APP_CONTROL = 1, ALERT_CONTROL = 2, TIMER_CONTROL = 3, RESET_CONTROL = 4, SOLAR_CONTROL = 5, EVENT_CONTROL = 6, WIND_CONTROL = 7;
+        private static final int APP_CONTROL = 1, ALERT_CONTROL = 2, TIMER_CONTROL = 3, SOLAR_CONTROL = 4, EVENT_CONTROL = 5, WIND_CONTROL = 6;
         private static final float WIDTH = 1440f, HEIGHT = 680f;
 
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -370,8 +370,7 @@ public final class DashboardActivity extends Activity {
         private final Map<String, Drawable> icons = new HashMap<>();
         private final RectF appHit = new RectF(20, 0, 197, 93);
         private final RectF alertHit = new RectF(630, 365, 905, 463);
-        private final RectF timerHit = new RectF(450, 218, 510, 259);
-        private final RectF resetHit = new RectF(403, 128, 557, 169);
+        private final RectF timerHit = new RectF(363, 101, 597, 335);
         private final RectF solarHit = new RectF(250, 365, 615, 653);
         private final RectF eventHit = new RectF(945, 511, 1408, 665);
         private final RectF windHit = new RectF(630, 464, 905, 653);
@@ -402,7 +401,6 @@ public final class DashboardActivity extends Activity {
                 case APP_CONTROL: return appHit;
                 case ALERT_CONTROL: return alertHit;
                 case TIMER_CONTROL: return timerHit;
-                case RESET_CONTROL: return resetHit;
                 case SOLAR_CONTROL: return solarHit;
                 case EVENT_CONTROL: return eventHit;
                 case WIND_CONTROL: return windHit;
@@ -412,6 +410,12 @@ public final class DashboardActivity extends Activity {
 
         private int controlAt(float x, float y) {
             for (int id=APP_CONTROL; id<=WIND_CONTROL; id++) {
+                if (id==TIMER_CONTROL) {
+                    float dx=x-timerHit.centerX(), dy=y-timerHit.centerY();
+                    float radius=timerHit.width()/2;
+                    if(dx*dx+dy*dy<=radius*radius) return id;
+                    continue;
+                }
                 if (controlBounds(id).contains(x,y)) return id;
             }
             return 0;
@@ -449,7 +453,6 @@ public final class DashboardActivity extends Activity {
                 case APP_CONTROL: openLauncher(); break;
                 case ALERT_CONTROL: showAlerts(); break;
                 case TIMER_CONTROL: PomodoroTimer.toggle(getContext()); break;
-                case RESET_CONTROL: PomodoroTimer.reset(getContext()); break;
                 case SOLAR_CONTROL:
                     int[] solar=solarMinutes(LocalDate.now(HOSPET));
                     showMessage("Sun path", "Sunrise  " + hhmm(solar[0]) + "\nSunset  " + hhmm(solar[1]) + "\nHospet / IST");
@@ -471,6 +474,12 @@ public final class DashboardActivity extends Activity {
             sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
         }
 
+        private void resetTimer() {
+            PomodoroTimer.reset(getContext());
+            invalidate();
+            sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+        }
+
         @Override public boolean onTouchEvent(MotionEvent event) {
             float s = scale();
             if (s <= 0) return false;
@@ -482,7 +491,10 @@ public final class DashboardActivity extends Activity {
                 case MotionEvent.ACTION_UP:
                     int previous = pressedControl; pressedControl = 0;
                     if (touchStartY-event.getY() > getHeight()*.17f) openLauncher();
-                    else if (previous != 0 && previous == id) { activate(id); performClick(); }
+                    else if (previous != 0 && previous == id) {
+                        if(id==TIMER_CONTROL && event.getEventTime()-event.getDownTime()>=android.view.ViewConfiguration.getLongPressTimeout()) resetTimer();
+                        else { activate(id); performClick(); }
+                    }
                     invalidate(); return true;
                 case MotionEvent.ACTION_CANCEL:
                     pressedControl = 0; invalidate(); return true;
@@ -494,7 +506,6 @@ public final class DashboardActivity extends Activity {
 
         private String controlLabel(int id) {
             if (id == TIMER_CONTROL) return PomodoroTimer.state(getContext()).running ? "Pause Pomodoro" : "Start Pomodoro";
-            if (id == RESET_CONTROL) return "Reset Pomodoro";
             if (id == SOLAR_CONTROL) return "Show sunrise and sunset";
             if (id == EVENT_CONTROL) return "Show Panchanga festival details";
             if (id == WIND_CONTROL) return "Show wind rose details";
@@ -532,6 +543,10 @@ public final class DashboardActivity extends Activity {
                     info.setContentDescription(controlLabel(id)); info.setEnabled(true); info.setVisibleToUser(true);
                     info.setClickable(true); info.setFocusable(true); info.setAccessibilityFocused(accessibilityFocus == id);
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    if(id==TIMER_CONTROL) {
+                        info.setLongClickable(true);
+                        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK,"Reset Pomodoro"));
+                    }
                     info.addAction(accessibilityFocus == id ? AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS : AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
                     RectF bounds = controlBounds(id); float s = scale();
                     Rect local = new Rect(Math.round(offsetX()+bounds.left*s),Math.round(offsetY()+bounds.top*s),Math.round(offsetX()+bounds.right*s),Math.round(offsetY()+bounds.bottom*s));
@@ -542,6 +557,7 @@ public final class DashboardActivity extends Activity {
                 @Override public boolean performAction(int id, int action, Bundle arguments) {
                     if (id < APP_CONTROL || id > WIND_CONTROL) return false;
                     if (action == AccessibilityNodeInfo.ACTION_CLICK) { activate(id); return true; }
+                    if (id==TIMER_CONTROL && action==AccessibilityNodeInfo.ACTION_LONG_CLICK) { resetTimer(); return true; }
                     if (action == AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS || action == AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS) {
                         accessibilityFocus = action == AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS ? id : View.NO_ID;
                         invalidate(); return true;
@@ -622,10 +638,11 @@ public final class DashboardActivity extends Activity {
         private void clockPanel(Canvas c, ZonedDateTime now) {
             fit(c,CLOCK.format(now),28,226,108,308,WHITE,mono);
             fit(c,now.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy",Locale.ENGLISH)).toUpperCase(Locale.ENGLISH),32,261,22,300,WHITE,medium);
+            dailySummary(c);
         }
 
         private void focusPanel(Canvas c, PomodoroTimer.State state) {
-            float cx=480, cy=218, radius=117;
+            float cx=timerHit.centerX(), cy=timerHit.centerY(), radius=timerHit.width()/2;
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(6); paint.setColor(LAYER);
             c.drawCircle(cx,cy,radius,paint);
             long duration=state.focus?PomodoroTimer.FOCUS:PomodoroTimer.BREAK;
@@ -636,10 +653,7 @@ public final class DashboardActivity extends Activity {
             paint.setStrokeCap(Paint.Cap.BUTT); paint.setStyle(Paint.Style.FILL);
             long seconds=(state.remaining+999)/1000;
             String timer=String.format(Locale.ENGLISH,"%02d:%02d",seconds/60,seconds%60);
-            centered(c,state.focus?"FOCUS":"BREAK",cx,159,20,MUTED,medium);
-            centeredFit(c,timer,cx,214,58,196,WHITE,mono);
-            icon(c,state.running?"pause--filled":"play--filled--alt",cx-16,225,32,INFO);
-            dailySummary(c,cx);
+            centeredFit(c,timer,cx,cy+24,76,208,WHITE,mono);
         }
 
         private void weatherPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean recent) {
@@ -837,11 +851,10 @@ public final class DashboardActivity extends Activity {
             return hhmm(Math.round(solar[0]+length*period))+" – "+hhmm(Math.round(solar[0]+length*(period+1)));
         }
 
-        private void dailySummary(Canvas c, float center) {
+        private void dailySummary(Canvas c) {
             int completed=PomodoroTimer.completedToday(getContext());
-            centered(c,"Daily focus",center,273,15,SECONDARY,regular);
-            centered(c,completed+" / 8 sessions",center,294,18,WHITE,medium);
-            for(int i=0;i<8;i++) fill(c,center-66+i*17,306,center-53+i*17,311,i<completed?INFO:LAYER);
+            fit(c,"Daily focus · "+completed+" / 8 sessions",32,295,20,300,SECONDARY,medium);
+            for(int i=0;i<8;i++) fill(c,32+i*38,314,64+i*38,320,i<completed?INFO:LAYER);
         }
 
         private void aircraftOverlay(Canvas c) {

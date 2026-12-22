@@ -28,7 +28,7 @@ Install the APK using Android Debug Bridge:
 adb install -r Hospet-Dashboard.apk
 ```
 
-Select **Hospet Dashboard** as the default Home app in Android settings. The clock, circular Pomodoro timer and weather have separate sections, and the Moon image and phase sit alongside the sun path. Tap the app-grid icon to open the drawer, the solar diagram or wind rose for their details, and the focus label to reset the timer.
+Select **Hospet Dashboard** as the default Home app in Android settings. The clock, circular Pomodoro timer and weather have separate sections, and the Moon image and phase sit alongside the sun path. Tap anywhere inside the focus circle to start or pause the timer, or long-press the circle to reset it. Tap the app-grid icon to open the drawer or the solar diagram and wind rose for their details.
 
 ## Data and assets
 
