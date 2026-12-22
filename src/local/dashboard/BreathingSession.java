@@ -1,0 +1,155 @@
+package local.dashboard;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.os.SystemClock;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import java.util.Locale;
+
+/** The full-screen animated guide for one breathing exercise. */
+final class BreathingSession extends View {
+    private static final int WHITE=0xfff4f4f4, SECONDARY=0xffc1c7cd, MUTED=0xffa2a9b0, BORDER=0xff4d5358;
+    private static final long LEAD_IN=3000;
+
+    private final BreathingPattern pattern;
+    private final int accent;
+    private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Typeface regular,semibold;
+    private long banked,startedAt;
+    private boolean running;
+    private int announced=-1;
+
+    static void show(Activity activity,BreathingPattern pattern) {
+        Dialog dialog=new Dialog(activity,android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        FrameLayout screen=new FrameLayout(activity);
+        screen.setBackgroundColor(0xff000000);
+        BreathingSession guide=new BreathingSession(activity,pattern);
+        screen.addView(guide,new FrameLayout.LayoutParams(-1,-1));
+        float density=activity.getResources().getDisplayMetrics().density;
+        TextView close=new TextView(activity);
+        close.setText("Close"); close.setTextSize(Type.TITLE); close.setTextColor(0xff4589ff);
+        close.setTypeface(guide.semibold); close.setGravity(Gravity.CENTER);
+        close.setOnClickListener(v->dialog.dismiss());
+        screen.addView(close,new FrameLayout.LayoutParams(Math.round(84*density),Math.round(52*density),Gravity.TOP|Gravity.RIGHT));
+        dialog.setContentView(screen,new ViewGroup.LayoutParams(-1,-1));
+        dialog.show();
+        screen.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        dialog.setOnDismissListener(closed->activity.getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY));
+        guide.resume();
+    }
+
+    private BreathingSession(Activity activity,BreathingPattern pattern) {
+        super(activity);
+        this.pattern=pattern;
+        accent=pattern==BreathingPattern.FOCUS?0xff4589ff:pattern==BreathingPattern.CALM?0xff6fdc8c:0xff33b1ff;
+        regular=face(400); semibold=face(600);
+        setContentDescription(pattern.title+" breathing. Tap to pause or resume.");
+        setOnClickListener(v->{
+            if(running) pause();
+            else {
+                if(elapsed()>=pattern.sessionMillis()+LEAD_IN) { banked=0; announced=-1; }
+                resume();
+            }
+        });
+    }
+
+    private Typeface face(int weight) {
+        return new Typeface.Builder(getContext().getAssets(),"IBMPlexSans.ttf").setFontVariationSettings("'wght' "+weight).build();
+    }
+    private float dp(float value) { return value*getResources().getDisplayMetrics().density; }
+    private long elapsed() { return banked+(running?SystemClock.elapsedRealtime()-startedAt:0); }
+
+    private void resume() {
+        startedAt=SystemClock.elapsedRealtime(); running=true;
+        setKeepScreenOn(true); invalidate();
+    }
+    private void pause() {
+        if(!running) return;
+        banked=elapsed(); running=false;
+        setKeepScreenOn(false); invalidate();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if(!focused) pause();
+    }
+
+    private void text(Canvas canvas,String value,float x,float y,float size,int color,Typeface font) {
+        paint.setStyle(Paint.Style.FILL); paint.setColor(color); paint.setTypeface(font); paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,size,getResources().getDisplayMetrics()));
+        canvas.drawText(value,x,y,paint);
+    }
+
+    private void circle(Canvas canvas,float x,float y,float radius,int color,int alpha,boolean filled) {
+        paint.setStyle(filled?Paint.Style.FILL:Paint.Style.STROKE); paint.setStrokeWidth(dp(2));
+        paint.setColor(color); paint.setAlpha(alpha);
+        canvas.drawCircle(x,y,radius,paint);
+        paint.setAlpha(255);
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        float x=getWidth()/2f,y=getHeight()/2f-dp(6);
+        float largest=Math.min(getWidth(),getHeight())*.31f,smallest=largest*.45f;
+        long time=elapsed()-LEAD_IN,length=pattern.sessionMillis();
+        boolean done=time>=length;
+        if(done && running) { banked=length+LEAD_IN; running=false; setKeepScreenOn(false); }
+        BreathingPattern.Moment now=pattern.at(done||time<0?0:time);
+        float level=done||time<0?0:now.level;
+        float radius=smallest+(largest-smallest)*level;
+
+        circle(canvas,x,y,largest,BORDER,255,false);
+        circle(canvas,x,y,smallest,BORDER,255,false);
+        // Soft rings trail the breath so that the direction of travel can be seen.
+        for(int ring=3;ring>0;ring--) circle(canvas,x,y,radius+dp(7)*ring*level,accent,22,true);
+        circle(canvas,x,y,radius,accent,70,true);
+        circle(canvas,x,y,radius,accent,255,false);
+        if(pattern==BreathingPattern.FOCUS) box(canvas,x,y,largest+dp(20),time<0||done?null:now);
+
+        String label=done?"Well done":time<0?"Get ready":now.phase<pattern.phases.length?pattern.phases[now.phase].label:"";
+        String count=done?"":String.valueOf(time<0?(-time+999)/1000:now.secondsLeft);
+        text(canvas,label,x,y-dp(2),Type.TITLE,WHITE,semibold);
+        text(canvas,count,x,y+dp(28),Type.HEADLINE,WHITE,regular);
+
+        float left=dp(110);
+        text(canvas,pattern.title,left,dp(34),Type.HEADLINE,WHITE,semibold);
+        long remaining=Math.max(0,length-Math.max(0,time));
+        String status=done?"Tap to go again":String.format(Locale.ENGLISH,"%d:%02d left · tap to %s",
+            (remaining+999)/60000,(remaining+999)/1000%60,running?"pause":"resume");
+        text(canvas,status,x,getHeight()-dp(30),Type.BODY,SECONDARY,regular);
+        text(canvas,"Breathe gently. Stop if you feel dizzy, and never practise while driving.",x,getHeight()-dp(10),Type.CAPTION,MUTED,regular);
+
+        if(running) {
+            int key=time<0?-1:(int)(time/pattern.cycleMillis())*pattern.phases.length+now.phase;
+            if(key!=announced && time>=0) {
+                announced=key;
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                announceForAccessibility(label);
+            }
+            postInvalidateOnAnimation();
+        }
+    }
+
+    /** Box breathing: a dot walks one side of the square for each four-second phase. */
+    private void box(Canvas canvas,float x,float y,float half,BreathingPattern.Moment now) {
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(2)); paint.setColor(BORDER);
+        canvas.drawRect(x-half,y-half,x+half,y+half,paint);
+        if(now==null) return;
+        // Up the left side to breathe in, across the top to hold, down to breathe out, back along the bottom.
+        float along=now.progress*half*2,dotX,dotY;
+        if(now.phase==0) { dotX=x-half; dotY=y+half-along; }
+        else if(now.phase==1) { dotX=x-half+along; dotY=y-half; }
+        else if(now.phase==2) { dotX=x+half; dotY=y-half+along; }
+        else { dotX=x+half-along; dotY=y+half; }
+        circle(canvas,dotX,dotY,dp(8),accent,255,true);
+    }
+}

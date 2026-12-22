@@ -19,8 +19,8 @@ final class GlassDashboardTheme {
     private static final float RADIUS=8f;
     private static final RectF[] CARDS={
         new RectF(16,8,912,72), new RectF(934,8,1424,152),
-        new RectF(16,82,330,345), new RectF(346,82,624,222),
-        new RectF(632,82,912,222), new RectF(346,232,912,345),
+        new RectF(16,82,330,345), new RectF(346,82,624,345),
+        new RectF(632,82,912,345),
         new RectF(16,362,612,667), new RectF(628,362,912,667),
         new RectF(934,162,1424,667)
     };

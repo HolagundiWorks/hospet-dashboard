@@ -36,22 +36,19 @@ final class LauncherPanel extends FrameLayout {
     private final View sectionDivider;
     private final LinearLayout railApps;
     private final View dashboard;
-    private final PersonalDashboardView personal;
-    private final ImageView pageButton;
-    private final View calculator;
-    private final ImageView calculatorButton;
+    private final View[] pages;
+    private final ImageView[] pageButtons=new ImageView[4];
     private final Typeface font;
     private final ColorMatrixColorFilter monochrome;
     private final List<ResolveInfo> apps = new ArrayList<>();
     private FrameLayout drawer;
     private LinearLayout drawerApps;
 
-    LauncherPanel(Activity activity, View dashboard, PersonalDashboardView personal, View calculator, Runnable dashboardSettings) {
+    LauncherPanel(Activity activity, View dashboard, PersonalDashboardView plan, PersonalDashboardView health, View calculator, Runnable dashboardSettings) {
         super(activity);
         this.activity = activity;
         this.dashboard=dashboard;
-        this.personal=personal;
-        this.calculator=calculator;
+        pages=new View[]{dashboard,plan,health,calculator};
         packages = activity.getPackageManager();
         font = new Typeface.Builder(activity.getAssets(), "IBMPlexSans.ttf")
             .setFontVariationSettings("'wght' 500").build();
@@ -68,12 +65,10 @@ final class LauncherPanel extends FrameLayout {
         layout.setOrientation(LinearLayout.HORIZONTAL);
         layout.setBackgroundColor(BLACK);
         FrameLayout screens=new FrameLayout(activity);
-        screens.addView(dashboard,new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
-        screens.addView(personal,new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
-        personal.setVisibility(View.GONE);
-        screens.addView(calculator,new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
-        calculator.setVisibility(View.GONE);
-        layout.addView(screens, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
+        for(View page:pages) {
+            screens.addView(page,new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
+            if(page!=dashboard) page.setVisibility(View.GONE);
+        }        layout.addView(screens, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
 
         FrameLayout railArea = new FrameLayout(activity);
         railArea.setBackgroundColor(BLACK);
@@ -84,15 +79,16 @@ final class LauncherPanel extends FrameLayout {
         railArea.addView(sectionDivider, sectionParams);
         rail = column();
         rail.setPadding(0, dp(5), 0, dp(5));
-        pageButton=railIcon("carbon_calendar");
-        pageButton.setContentDescription("Personal dashboard");
-        pageButton.setOnClickListener(view->showPersonal(personal.getVisibility()!=View.VISIBLE));
-        rail.addView(pageButton,new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,dp(42)));
-        calculatorButton=railIcon("carbon_calculator");
-        calculatorButton.setContentDescription("Archi Calc");
-        calculatorButton.setOnClickListener(view->showCalculator(calculator.getVisibility()!=View.VISIBLE));
-        rail.addView(calculatorButton,new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,dp(42)));
-        ImageView all = railIcon("carbon_application");
+        String[] icons={"carbon_home","plan_checklist","carbon_health","carbon_calculator"};
+        String[] names={"Home","Plan","Health","Archi Calc"};
+        for(int i=0;i<pages.length;i++) {
+            final int index=i;
+            pageButtons[i]=railIcon(icons[i]);
+            pageButtons[i].setContentDescription(names[i]);
+            pageButtons[i].setOnClickListener(view->show(index));
+            rail.addView(pageButtons[i],new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,dp(42)));
+        }
+        pageButtons[0].setColorFilter(0xff33b1ff);        ImageView all = railIcon("carbon_application");
         all.setContentDescription("All apps");
         all.setOnClickListener(view -> openDrawer());
         rail.addView(all, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(42)));
@@ -118,28 +114,21 @@ final class LauncherPanel extends FrameLayout {
         refreshApps();
     }
 
-    boolean isPersonalVisible() { return personal.getVisibility()==View.VISIBLE; }
-
-    void showCalculator(boolean show) {
-        showPersonal(false);
-        if(!show) return;
-        dashboard.setVisibility(View.GONE);
-        calculator.setVisibility(View.VISIBLE);
-        calculatorButton.setColorFilter(0xff33b1ff);
+    void show(int index) {
+        for(int i=0;i<pages.length;i++) {
+            pages[i].setVisibility(i==index?View.VISIBLE:View.GONE);
+            pageButtons[i].setColorFilter(i==index?0xff33b1ff:WHITE);
+        }
+        if(pages[index] instanceof PersonalDashboardView) ((PersonalDashboardView)pages[index]).updateClock();
+        else pages[index].invalidate();
     }
 
-    void showPersonal(boolean show) {
-        calculator.setVisibility(View.GONE);
-        calculatorButton.setColorFilter(WHITE);
-        dashboard.setVisibility(show?View.GONE:View.VISIBLE);
-        personal.setVisibility(show?View.VISIBLE:View.GONE);
-        int icon=getResources().getIdentifier(show?"carbon_home":"carbon_calendar","drawable",activity.getPackageName());
-        pageButton.setImageDrawable(activity.getDrawable(icon));
-        pageButton.setColorFilter(show?0xff33b1ff:WHITE);
-        pageButton.setContentDescription(show?"Main dashboard":"Personal dashboard");
-        if(show) personal.updateClock(); else dashboard.invalidate();
-    }
+    void showHome() { show(0); }
 
+    /** Keeps the clock and reminders on the visible Plan or Health screen current. */
+    void tick() {
+        for(View page:pages) if(page instanceof PersonalDashboardView && page.getVisibility()==View.VISIBLE) ((PersonalDashboardView)page).updateClock();
+    }
     void applyTheme() {
         boolean glass=DashboardSettings.store(activity).getBoolean(DashboardSettings.GLASS_THEME,true);
         sectionDivider.setVisibility(glass?View.GONE:View.VISIBLE);
@@ -227,11 +216,11 @@ final class LauncherPanel extends FrameLayout {
         LinearLayout heading = new LinearLayout(activity);
         heading.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(activity);
-        title.setText("Apps"); title.setTypeface(font); title.setTextSize(17); title.setTextColor(WHITE);
+        title.setText("Apps"); title.setTypeface(font); title.setTextSize(Type.TITLE); title.setTextColor(WHITE);
         title.setGravity(Gravity.CENTER_VERTICAL);
         heading.addView(title, new LinearLayout.LayoutParams(0, dp(40), 1));
         TextView close = new TextView(activity);
-        close.setText("×"); close.setTextSize(22); close.setTextColor(WHITE); close.setGravity(Gravity.CENTER);
+        close.setText("×"); close.setTextSize(Type.HEADLINE); close.setTextColor(WHITE); close.setGravity(Gravity.CENTER);
         close.setContentDescription("Close apps"); close.setOnClickListener(view -> closeDrawer());
         heading.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
         panel.addView(heading);
@@ -260,7 +249,7 @@ final class LauncherPanel extends FrameLayout {
             iconParams.setMargins(dp(3), 0, dp(12), 0);
             row.addView(icon, iconParams);
             TextView label = new TextView(activity);
-            label.setText(app.loadLabel(packages)); label.setTextColor(WHITE); label.setTextSize(15); label.setTypeface(font);
+            label.setText(app.loadLabel(packages)); label.setTextColor(WHITE); label.setTextSize(Type.BODY); label.setTypeface(font);
             row.addView(label, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
             row.setContentDescription("Open " + app.loadLabel(packages));
             row.setOnClickListener(view -> launch(app));

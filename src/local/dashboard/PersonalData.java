@@ -13,7 +13,6 @@ import java.util.UUID;
 
 final class PersonalData {
     static final ZoneId HOSPET=ZoneId.of("Asia/Kolkata");
-    private static final String[] DEFAULT_HABITS={"Walk","Read","Reflect"};
     private final SharedPreferences data;
 
     PersonalData(Context context) {
@@ -58,39 +57,28 @@ final class PersonalData {
     void appointment(String id,String title,long time) { save("agenda",id,title,time); }
     void removeAppointment(String id) { save("agenda",id,null,0); }
 
-    List<Entry> notes() {
-        List<Entry> entries=entries("notes");
-        entries.sort(Comparator.comparingLong((Entry entry)->entry.time).reversed());
+    /** Open items first, then finished ones, each in the order they were added. */
+    private List<Entry> checklist(String key) {
+        List<Entry> entries=entries(key);
+        entries.sort(Comparator.comparing((Entry entry)->done(entry.id)).thenComparingLong(entry->entry.time));
         return entries;
     }
+    List<Entry> tasks() { return checklist("tasks"); }
+    /** Follow-ups use the store that held quick notes, so those carry over. */
+    List<Entry> followUps() { return checklist("notes"); }
+    void task(String id,String text) { item("tasks",id,text); }
+    void followUp(String id,String text) { item("notes",id,text); }
+    void removeTask(String id) { remove("tasks",id); }
+    void removeFollowUp(String id) { remove("notes",id); }
 
-    void note(String id,String text) { save("notes",id,text,System.currentTimeMillis()); }
-    void removeNote(String id) { save("notes",id,null,0); }
-
-    String priority(LocalDate date,int index) { return data.getString("priority-"+date+"-"+index,""); }
-    boolean priorityDone(LocalDate day,int index) { return data.getBoolean("priority-done-"+day+"-"+index,false); }
-    void priority(LocalDate date,int index,String text) {
-        SharedPreferences.Editor edit=data.edit().putString("priority-"+date+"-"+index,text);
-        if(!priority(date,index).equals(text)) edit.putBoolean("priority-done-"+date+"-"+index,false);
-        edit.apply();
+    private void item(String key,String id,String text) {
+        long added=System.currentTimeMillis();
+        for(Entry entry:entries(key)) if(entry.id.equals(id)) added=entry.time;
+        save(key,id,text,added);
     }
-    void priorityDone(LocalDate day,int index,boolean done) {
-        data.edit().putBoolean("priority-done-"+day+"-"+index,done).apply();
-    }
-
-    String habit(int index) { return data.getString("habit-"+index,DEFAULT_HABITS[index]); }
-    void habit(int index,String name) { data.edit().putString("habit-"+index,name).apply(); }
-    boolean habitDone(LocalDate day,int index) { return data.getBoolean("habit-done-"+day+"-"+index,false); }
-    void habitDone(LocalDate day,int index,boolean done) {
-        data.edit().putBoolean("habit-done-"+day+"-"+index,done).apply();
-    }
-    int streak(LocalDate today,int index) {
-        LocalDate day=habitDone(today,index)?today:today.minusDays(1);
-        int count=0;
-        while(habitDone(day,index) && count<3660) { count++; day=day.minusDays(1); }
-        return count;
-    }
-
+    private void remove(String key,String id) { save(key,id,null,0); data.edit().remove("done-"+id).apply(); }
+    boolean done(String id) { return data.getBoolean("done-"+id,false); }
+    void done(String id,boolean done) { data.edit().putBoolean("done-"+id,done).apply(); }
     int bearing() { return data.getInt("bearing",0); }
     void bearing(int degrees) { data.edit().putInt("bearing",degrees).apply(); }
     String conversion() { return data.getString("conversion",""); }
