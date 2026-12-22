@@ -477,6 +477,9 @@ public final class DashboardActivity extends Activity {
         private static final float WIDTH = 1440f, HEIGHT = 680f;
 
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint skyMask = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Rect textBounds = new Rect();
+        private boolean skyVisible;
         private final Paint moonPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Typeface regular = plex(400);
         private final Typeface medium = plex(500);
@@ -799,7 +802,19 @@ public final class DashboardActivity extends Activity {
 
         private void text(Canvas c, String value, float x, float baseline, float size, int color, Typeface font) {
             paint.setTypeface(font); paint.setTextSize(size); paint.setColor(color); paint.setStyle(Paint.Style.FILL);
+            if(skyVisible && !value.isEmpty()) {
+                paint.getTextBounds(value,0,value.length(),textBounds);
+                // Clear the full label, including the spaces and a small margin between the sky and glyphs.
+                clearSky(c,x+Math.min(0,textBounds.left),baseline+textBounds.top,
+                    x+Math.max(paint.measureText(value),textBounds.right),baseline+textBounds.bottom);
+            }
             c.drawText(value,x,baseline,paint);
+        }
+
+        private void clearSky(Canvas c,float left,float top,float right,float bottom) {
+            if(!skyVisible) return;
+            skyMask.setColor(BACKGROUND);
+            c.drawRect(left-5,top-4,right+5,bottom+4,skyMask);
         }
 
         private void fit(Canvas c, String value, float x, float baseline, float size, float width, int color, Typeface font) {
@@ -867,6 +882,7 @@ public final class DashboardActivity extends Activity {
 
         private void moonHeader(Canvas c, MoonDisplay.Snapshot lunar) {
             float size=129, right=1408, top=64-size*.30f;
+            clearSky(c,right-size,top,right,top+size);
             if(lunar.image!=null) c.drawBitmap(lunar.image,null,new RectF(right-size,top,right,top+size),moonPaint);
             else icon(c,"moon",right-size+22,top+22,size-44,MUTED);
             fit(c,lunar.phase,950,100,26,305,WHITE,semibold);
@@ -882,6 +898,10 @@ public final class DashboardActivity extends Activity {
 
         private void focusPanel(Canvas c, PomodoroTimer.State state) {
             float cx=timerHit.centerX(), cy=timerHit.centerY(), radius=timerHit.width()/2;
+            if(skyVisible) {
+                skyMask.setColor(BACKGROUND);
+                c.drawCircle(cx,cy,radius+13,skyMask);
+            }
             long remaining=previewMinutes>=0?previewMinutes*TimerDial.MINUTE_MS:state.remaining;
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(6); paint.setColor(LAYER);
             c.drawCircle(cx,cy,radius,paint);
@@ -932,6 +952,7 @@ public final class DashboardActivity extends Activity {
         }
 
         private void solarPath(Canvas c, ZonedDateTime now) {
+            clearSky(c,32,395,608,634);
             int[] solar=solarMinutes(now.toLocalDate());
             if(!now.toLocalDate().equals(solarPreviewDate)) solarPreviewMinute=-1;
             int minute=solarPreviewMinute>=0?solarPreviewMinute:now.getHour()*60+now.getMinute();
@@ -953,6 +974,7 @@ public final class DashboardActivity extends Activity {
 
         private void windRose(Canvas c, ZonedDateTime now, double degrees) {
             float cx=817,cy=291,r=43;
+            clearSky(c,cx-r-23,cy-r-15,cx+r+23,cy+r+17);
             int[] frequency=new int[8];
             try {
                 JSONObject hourly=weather.getJSONObject("hourly");
@@ -1114,6 +1136,7 @@ public final class DashboardActivity extends Activity {
                     samples[(int)hour]=value; low=Math.min(low,value); high=Math.max(high,value);
                 }
                 if(!Double.isFinite(low)||!Double.isFinite(high)) return;
+                clearSky(c,555,280,740,322);
                 text(c,"Next 24h · °C",555,259,17,SECONDARY,regular);
                 Path trend=new Path(); boolean joined=false;
                 for(int i=0;i<samples.length;i++) {
@@ -1138,6 +1161,7 @@ public final class DashboardActivity extends Activity {
         private void dailySummary(Canvas c) {
             int completed=PomodoroTimer.completedToday(getContext());
             fit(c,"Daily focus · "+completed+" / 8 sessions",32,282,20,292,SECONDARY,medium);
+            clearSky(c,32,302,322,308);
             for(int i=0;i<8;i++) fill(c,32+i*37,302,63+i*37,308,i<completed?INFO:LAYER);
         }
 
@@ -1183,7 +1207,7 @@ public final class DashboardActivity extends Activity {
             boolean weatherRecent=recent(weatherNow,now,120), airRecent=recent(aq,now,180);
             MoonDisplay.Snapshot lunar=moon.snapshot(now.toInstant());
             PomodoroTimer.State state=PomodoroTimer.state(getContext());
-            if(settings.getBoolean(DashboardSettings.SKY,true)) sky.draw(c,now.toInstant(),WIDTH,HEIGHT);
+            skyVisible=settings.getBoolean(DashboardSettings.SKY,true) && sky.draw(c,now.toInstant(),WIDTH,HEIGHT);
             header(c);
             moonHeader(c,lunar);
             clockPanel(c,now);

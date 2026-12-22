@@ -2,7 +2,7 @@
 
 A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface uses a black background, IBM Plex typography and Carbon icons and colors. It displays local time, weather including forecast daily high and low, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
 
-After nautical twilight, constellation stick figures appear behind the interface at 10% opacity. Their positions are calculated from J2000 catalog coordinates, the current time and Hospet's latitude and longitude. Only stars and lines above the local horizon are drawn. The view is north-up and stereographic, and the display clips the lowest sky near its edges. Actual visibility also depends on local observing conditions.
+After nautical twilight, constellation stick figures appear at 10% opacity in the empty spaces around dashboard text and diagrams. Their positions are calculated from J2000 catalog coordinates, the current time and Hospet's latitude and longitude. Only stars and lines above the local horizon are drawn. The view is north-up and stereographic, and the display clips the lowest sky near its edges. Actual visibility also depends on local observing conditions.
 
 Aircraft reported near Hospet appear as moving aircraft icons on the dashboard. The projection is north-up, with equal scale for east and north. Aircraft positions are refreshed using ADS-B data, then animated from the reported ground speed and track until the observation expires. Empty or unavailable coverage leaves the dashboard clear. The keyless flight feed is polled every four minutes when idle and every 30 seconds when recent aircraft are found, with a daily request limit and rate-limit backoff.
 

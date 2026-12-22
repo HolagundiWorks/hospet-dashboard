@@ -88,9 +88,9 @@ final class ConstellationSky {
         }
     }
 
-    void draw(Canvas canvas, Instant instant, float width, float height) {
+    boolean draw(Canvas canvas, Instant instant, float width, float height) {
         if(frameMinute!=instant.getEpochSecond()/60) project(instant,width,height);
-        if(!dark) return;
+        if(!dark) return false;
         // Apply opacity once to the entire background so intersecting lines and stars stay faint.
         canvas.saveLayerAlpha(0,0,width,height,SKY_OPACITY);
         canvas.clipRect(0,0,width,height);
@@ -99,5 +99,6 @@ final class ConstellationSky {
         }
         for(int i=0;i<stars.size();i++) if(visible[i]) canvas.drawCircle(x[i],y[i],2.1f,paint);
         canvas.restore();
+        return true;
     }
 }
