@@ -358,7 +358,7 @@ public final class DashboardActivity extends Activity {
         private static final int WARNING = 0xfff1c21b;
         private static final int CAUTION = 0xffff832b;
         private static final int ERROR = 0xffff8389; // Red 40
-        private static final int APP_CONTROL = 1, ALERT_CONTROL = 2, TIMER_CONTROL = 3, RESET_CONTROL = 4, SOLAR_CONTROL = 5, MOON_CONTROL = 6, EVENT_CONTROL = 7, WIND_CONTROL = 8;
+        private static final int APP_CONTROL = 1, ALERT_CONTROL = 2, TIMER_CONTROL = 3, RESET_CONTROL = 4, SOLAR_CONTROL = 5, EVENT_CONTROL = 6, WIND_CONTROL = 7;
         private static final float WIDTH = 1440f, HEIGHT = 680f;
 
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -370,13 +370,12 @@ public final class DashboardActivity extends Activity {
         private final Typeface mono = Typeface.createFromAsset(getAssets(), "IBMPlexMono-Regular.ttf");
         private final Map<String, Drawable> icons = new HashMap<>();
         private final RectF appHit = new RectF(20, 0, 197, 93);
-        private final RectF alertHit = new RectF(1050, 100, 1400, 222);
-        private final RectF timerHit = new RectF(266, 296, 440, 345);
-        private final RectF resetHit = new RectF(190, 113, 515, 165);
-        private final RectF solarHit = new RectF(704, 239, 1038, 363);
-        private final RectF moonHit = new RectF(990, 376, 1408, 561);
-        private final RectF eventHit = new RectF(504, 560, 975, 675);
-        private final RectF windHit = new RectF(1050, 223, 1408, 363);
+        private final RectF alertHit = new RectF(630, 365, 905, 463);
+        private final RectF timerHit = new RectF(125, 280, 225, 338);
+        private final RectF resetHit = new RectF(130, 112, 485, 163);
+        private final RectF solarHit = new RectF(320, 365, 615, 548);
+        private final RectF eventHit = new RectF(945, 511, 1408, 665);
+        private final RectF windHit = new RectF(630, 464, 905, 548);
         private float touchStartY;
         private int pressedControl;
         private int accessibilityFocus = View.NO_ID;
@@ -406,7 +405,6 @@ public final class DashboardActivity extends Activity {
                 case TIMER_CONTROL: return timerHit;
                 case RESET_CONTROL: return resetHit;
                 case SOLAR_CONTROL: return solarHit;
-                case MOON_CONTROL: return moonHit;
                 case EVENT_CONTROL: return eventHit;
                 case WIND_CONTROL: return windHit;
                 default: return new RectF();
@@ -447,26 +445,6 @@ public final class DashboardActivity extends Activity {
             if (messageView != null) messageView.setTextColor(WHITE);
         }
 
-        private void showMoon(MoonDisplay.Snapshot lunar) {
-            if (lunar.image == null) {
-                showMessage("Moon", lunar.phase + "\n" + lunar.illumination + "% illuminated\n" + lunar.source);
-                return;
-            }
-            android.widget.ImageView image = new android.widget.ImageView(DashboardActivity.this);
-            image.setImageBitmap(lunar.image);
-            image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-            image.setMaxHeight((int)(getHeight()*.36f)); image.setAdjustViewBounds(true);
-            ColorMatrix grayscale = new ColorMatrix(); grayscale.setSaturation(0);
-            image.setColorFilter(new ColorMatrixColorFilter(grayscale));
-            AlertDialog dialog = new AlertDialog.Builder(DashboardActivity.this)
-                .setTitle(lunar.phase + " · " + lunar.illumination + "%")
-                .setView(image).setMessage(lunar.source)
-                .setPositiveButton("Close", (closed, which) -> immersive()).create();
-            dialog.show();
-            if(dialog.getWindow()!=null) dialog.getWindow().setBackgroundDrawable(new ColorDrawable(LAYER));
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(INFO);
-        }
-
         private void activate(int id) {
             switch (id) {
                 case APP_CONTROL: openLauncher(); break;
@@ -476,10 +454,6 @@ public final class DashboardActivity extends Activity {
                 case SOLAR_CONTROL:
                     int[] solar=solarMinutes(LocalDate.now(HOSPET));
                     showMessage("Sun path", "Sunrise  " + hhmm(solar[0]) + "\nSunset  " + hhmm(solar[1]) + "\nHospet / IST");
-                    break;
-                case MOON_CONTROL:
-                    MoonDisplay.Snapshot lunar=moon.snapshot(Instant.now());
-                    showMoon(lunar);
                     break;
                 case EVENT_CONTROL:
                     LocalDate today = LocalDate.now(HOSPET);
@@ -523,7 +497,6 @@ public final class DashboardActivity extends Activity {
             if (id == TIMER_CONTROL) return PomodoroTimer.state(getContext()).running ? "Pause Pomodoro" : "Start Pomodoro";
             if (id == RESET_CONTROL) return "Reset Pomodoro";
             if (id == SOLAR_CONTROL) return "Show sunrise and sunset";
-            if (id == MOON_CONTROL) return "Show Moon phase and illumination";
             if (id == EVENT_CONTROL) return "Show Panchanga festival details";
             if (id == WIND_CONTROL) return "Show wind rose details";
             return id == APP_CONTROL ? "Open launcher" : "Show dashboard alerts";
@@ -647,8 +620,8 @@ public final class DashboardActivity extends Activity {
             line(c,32,64,1408,64,BORDER);
         }
 
-        private void focusClock(Canvas c, ZonedDateTime now, PomodoroTimer.State state) {
-            float left=45, top=91, right=665, bottom=351, radius=(bottom-top)/2;
+        private void focusClock(Canvas c, ZonedDateTime now, PomodoroTimer.State state, MoonDisplay.Snapshot lunar) {
+            float left=45, top=91, right=900, bottom=346, radius=(bottom-top)/2;
             RectF capsule=new RectF(left,top,right,bottom);
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(6); paint.setColor(LAYER);
             c.drawRoundRect(capsule,radius,radius,paint);
@@ -667,10 +640,15 @@ public final class DashboardActivity extends Activity {
             paint.setColor(INFO); c.drawPath(segment,paint); paint.setStyle(Paint.Style.FILL);
             long seconds=(state.remaining+999)/1000;
             String timer=String.format(Locale.ENGLISH,"%s · %02d:%02d",state.focus?"FOCUS":"BREAK",seconds/60,seconds%60);
-            centered(c,timer,355,150,23,MUTED,mono);
-            centered(c,CLOCK.format(now),355,245,113,WHITE,mono);
-            centered(c,now.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy",Locale.ENGLISH)).toUpperCase(Locale.ENGLISH),355,287,22,WHITE,medium);
-            icon(c,state.running?"pause--filled":"play--filled--alt",340,303,32,INFO);
+            text(c,timer,144,143,23,MUTED,mono);
+            text(c,CLOCK.format(now),138,235,113,WHITE,mono);
+            text(c,now.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy",Locale.ENGLISH)).toUpperCase(Locale.ENGLISH),144,267,22,WHITE,medium);
+            icon(c,state.running?"pause--filled":"play--filled--alt",145,291,32,INFO);
+
+            if(lunar.image!=null) c.drawBitmap(lunar.image,null,new RectF(610,104,774,268),moonPaint);
+            else icon(c,"moon",639,133,106,MUTED);
+            centeredFit(c,lunar.phase,692,291,23,230,WHITE,semibold);
+            centered(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",692,316,19,SECONDARY,regular);
         }
 
         private String rainChance(ZonedDateTime now) {
@@ -685,8 +663,8 @@ public final class DashboardActivity extends Activity {
 
         private void solarPath(Canvas c, ZonedDateTime now) {
             int[] solar=solarMinutes(now.toLocalDate());
-            float left=724, right=1016, bottom=312, height=50;
-            text(c,"Sun path",724,248,19,SECONDARY,regular);
+            float left=320, right=601, bottom=493, height=67;
+            text(c,"Sun path",320,391,21,SECONDARY,regular);
             Path curve=new Path(); curve.moveTo(left,bottom);
             for(int i=1;i<=40;i++) {
                 float t=i/40f;
@@ -700,26 +678,26 @@ public final class DashboardActivity extends Activity {
                 float t=(minute-solar[0])/(float)(solar[1]-solar[0]);
                 paint.setColor(WARNING); c.drawCircle(left+(right-left)*t,bottom-height*(float)Math.sin(Math.PI*t),5,paint);
             }
-            icon(c,"sunrise",left,325,18,MUTED);
-            text(c,hhmm(solar[0]),left+24,341,19,WHITE,mono);
-            icon(c,"sunset",right-83,325,18,MUTED);
-            text(c,hhmm(solar[1]),right-59,341,19,WHITE,mono);
+            icon(c,"sunrise",left,506,18,MUTED);
+            text(c,hhmm(solar[0]),left+24,522,19,WHITE,mono);
+            icon(c,"sunset",right-83,506,18,MUTED);
+            text(c,hhmm(solar[1]),right-59,522,19,WHITE,mono);
         }
 
         private void weatherPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean recent) {
-            line(c,700,108,700,348,BORDER);
+            line(c,299,365,299,540,BORDER);
             if(recent && current.has("temperature_2m") && !current.isNull("temperature_2m")) {
-                text(c,Math.round(current.optDouble("temperature_2m"))+"°C",724,157,52,WHITE,semibold);
-                fit(c,weatherDescription(current.optInt("weather_code",-1)),724,188,22,306,WHITE,regular);
+                text(c,Math.round(current.optDouble("temperature_2m"))+"°C",32,416,54,WHITE,semibold);
+                fit(c,weatherDescription(current.optInt("weather_code",-1)),32,449,22,250,WHITE,regular);
                 String humidity=current.isNull("relative_humidity_2m")?"--":Math.round(current.optDouble("relative_humidity_2m"))+"%";
-                fit(c,"Humidity "+humidity+" · Rain "+rainChance(now),724,216,20,304,WHITE,regular);
-            } else text(c,"Weather unavailable",724,157,25,MUTED,regular);
-            line(c,724,230,1016,230,BORDER);
+                fit(c,"Humidity "+humidity,32,484,21,250,SECONDARY,regular);
+                fit(c,"Rain "+rainChance(now),32,514,21,250,SECONDARY,regular);
+            } else fit(c,"Weather unavailable",32,416,25,250,MUTED,regular);
             solarPath(c,now);
         }
 
         private void windRose(Canvas c, ZonedDateTime now, double degrees) {
-            float cx=1320,cy=284,r=45;
+            float cx=848,cy=512,r=27;
             int[] frequency=new int[8];
             try {
                 JSONObject hourly=weather.getJSONObject("hourly");
@@ -751,26 +729,26 @@ public final class DashboardActivity extends Activity {
                 arrow.lineTo(cx-8*dx+8*dy,cy-8*dy-8*dx); arrow.close();
                 paint.setColor(WHITE); paint.setStyle(Paint.Style.FILL); c.drawPath(arrow,paint);
             }
-            text(c,"W",cx-r-24,cy+6,15,MUTED,medium); text(c,"E",cx+r+12,cy+6,15,MUTED,medium);
-            centered(c,"N",cx,cy-r-9,15,MUTED,medium); centered(c,"S",cx,cy+r+19,15,MUTED,medium);
+            text(c,"W",cx-r-21,cy+5,14,MUTED,medium); text(c,"E",cx+r+9,cy+5,14,MUTED,medium);
+            centered(c,"N",cx,cy-r-7,14,MUTED,medium); centered(c,"S",cx,cy+r+15,14,MUTED,medium);
         }
 
         private void aqiPanel(Canvas c, JSONObject aq, JSONObject current, ZonedDateTime now, boolean airRecent, boolean weatherRecent) {
-            line(c,1040,108,1040,348,BORDER);
-            text(c,"US AQI",1065,128,22,WHITE,regular);
+            line(c,620,365,620,540,BORDER);
+            text(c,"US AQI",642,387,21,SECONDARY,regular);
             if(airRecent && aq.has("us_aqi") && !aq.isNull("us_aqi")) {
                 int number=(int)Math.round(aq.optDouble("us_aqi"));
                 int color=aqiColor(number);
-                text(c,String.valueOf(number),1065,172,43,color,semibold);
-                fit(c,quality(number),1065,201,21,328,color,regular);
-            } else text(c,"Unavailable",1065,172,25,MUTED,regular);
-            text(c,"Wind",1065,257,22,SECONDARY,regular);
+                text(c,String.valueOf(number),642,433,46,color,semibold);
+                fit(c,quality(number),642,457,20,258,color,regular);
+            } else text(c,"Unavailable",642,433,25,MUTED,regular);
+            text(c,"Wind",642,493,20,SECONDARY,regular);
             if(weatherRecent && current.has("wind_direction_10m") && !current.isNull("wind_direction_10m") && !current.isNull("wind_speed_10m")) {
                 double degrees=current.optDouble("wind_direction_10m");
-                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),1065,287,26,172,WHITE,medium);
+                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),642,522,23,154,WHITE,medium);
                 windRose(c,now,degrees);
             } else {
-                text(c,"Unavailable",1065,286,22,MUTED,regular);
+                fit(c,"Unavailable",642,522,20,154,MUTED,regular);
                 windRose(c,now,Double.NaN);
             }
         }
@@ -782,9 +760,13 @@ public final class DashboardActivity extends Activity {
                 .replaceAll("(?i)Shukla\\s*Pakshe?","Shukla Paksha").replaceAll("(?i)Krishna\\s*Pakshe?","Krishna Paksha");
         }
 
-        private void panchangaField(Canvas c, float x, String label, String value) {
-            text(c,label,x,489,22,WHITE,regular);
-            fit(c,value,x,518,24,215,WHITE,semibold);
+        private void panchangaField(Canvas c, float baseline, String label, String value, int color) {
+            text(c,label,950,baseline,20,SECONDARY,regular);
+            paint.setTypeface(medium); paint.setTextSize(23);
+            float measured=paint.measureText(value);
+            float size=measured>274?23*274/measured:23;
+            paint.setTextSize(size);
+            text(c,value,1408-paint.measureText(value),baseline,size,color,medium);
         }
 
         private int tithiNumber(String name) {
@@ -808,36 +790,43 @@ public final class DashboardActivity extends Activity {
             }
         }
 
-        private void panchangaPanel(Canvas c, ZonedDateTime now, MoonDisplay.Snapshot lunar) {
-            if(lunar.image!=null) c.drawBitmap(lunar.image,null,new RectF(1004,398,1144,538),moonPaint);
-            else icon(c,"moon",1026,420,96,MUTED);
-            String moonTitle="Paksha unavailable";
+        private void panchangaPanel(Canvas c, ZonedDateTime now) {
+            LocalDate today=now.toLocalDate();
             if(panchanga!=null && panchangaDate.equals(now.toLocalDate().toString())) {
                 String tithi=clean(panchanga[3].replace(" Shubha Tithou","")), paksha=reform(panchanga[2]);
                 int number=tithiNumber(tithi);
-                moonTitle=paksha+(number>0?" · "+number:"");
-                fit(c,tithi,32,419,36,286,WHITE,semibold);
-                String yearAndAyana=reform(panchanga[0]).replaceAll("(?i)\\s*Samvatsare\\b"," Samvatsara")
-                    .replaceAll("\\s*,\\s*"," · ");
+                fit(c,tithi,950,130,42,458,WHITE,semibold);
+                text(c,paksha+(number>0?" · "+number:""),950,164,24,SECONDARY,medium);
+                String[] yearAndAyana=panchanga[0].split(",",2);
+                String year=reform(yearAndAyana[0]).replaceAll("(?i)\\s*Samvatsar(?:e|a)\\b","");
+                String ayana=yearAndAyana.length>1?reform(yearAndAyana[1]):"—";
                 String[] season=panchanga[1].split(",",2);
-                String masa=season.length>1?reform(season[1]).replaceAll("(?i)\\s*Mase\\b"," Masa"):"";
-                String calendar=yearAndAyana+(masa.isEmpty()?"":" · "+masa);
-                fit(c,calendar,32,452,22,938,SECONDARY,regular);
+                String masa=season.length>1?reform(season[1]).replaceAll("(?i)\\s*Mas(?:e|a)\\b",""):"—";
                 String[] nakshatra=panchanga[4].split(",",2), yogakarana=panchanga[5].split(",",2);
                 String nak=clean(nakshatra[nakshatra.length-1].replace(" Nakshatre",""));
                 String yoga=clean(yogakarana[0].replace(" Yoge",""));
                 String karana=yogakarana.length>1?clean(yogakarana[1].replace(" Karana","")):"—";
                 String rutu=clean(season[0].replaceAll("(?i)\\s*Rutu",""));
-                panchangaField(c,32,"Nakshatra",nak);
-                panchangaField(c,266,"Yoga",yoga);
-                panchangaField(c,500,"Karana",karana);
-                panchangaField(c,734,"Rutu",rutu);
+                line(c,950,184,1408,184,BORDER);
+                panchangaField(c,217,"Samvatsara",year,WHITE);
+                panchangaField(c,254,"Aayana",ayana,WHITE);
+                panchangaField(c,291,"Masa",masa,WHITE);
+                panchangaField(c,328,"Rutu",rutu,WHITE);
+                panchangaField(c,365,"Nakshatra",nak,WHITE);
+                panchangaField(c,402,"Yoga",yoga,WHITE);
+                panchangaField(c,439,"Karana",karana,WHITE);
             } else {
-                text(c,"Today's Panchānga unavailable",32,435,32,WHITE,medium);
+                fit(c,"Today's Panchānga unavailable",950,130,32,458,WHITE,medium);
             }
-            fit(c,moonTitle,1162,448,24,246,WHITE,semibold);
-            fit(c,lunar.phase,1162,479,21,246,SECONDARY,regular);
-            fit(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",1162,506,20,246,SECONDARY,regular);
+            line(c,950,460,1408,460,BORDER);
+            panchangaField(c,493,"Rahu Kala",rahuKala(today),WARNING);
+            line(c,950,511,1408,511,BORDER);
+            String festival=events.today(today);
+            if(festival!=null) fit(c,festival,950,550,25,458,WHITE,semibold);
+            else {
+                fit(c,events.available()?"No festival listed today":"Festival list unavailable",950,546,21,458,SECONDARY,regular);
+                if(events.available()) fit(c,"Next: "+events.next(today),950,580,24,458,WHITE,medium);
+            }
         }
 
         private String rahuKala(LocalDate date) {
@@ -848,20 +837,11 @@ public final class DashboardActivity extends Activity {
             return hhmm(Math.round(solar[0]+length*period))+" – "+hhmm(Math.round(solar[0]+length*(period+1)));
         }
 
-        private void dailySummary(Canvas c, ZonedDateTime now) {
-            LocalDate today=now.toLocalDate();
-            text(c,"Rahu Kala",32,598,22,WHITE,regular);
-            text(c,rahuKala(today),32,628,24,WARNING,medium);
-            String festival=events.today(today);
-            if(festival!=null) fit(c,festival,506,614,24,450,WHITE,medium);
-            else {
-                text(c,events.available()?"No festival listed today":"Festival list unavailable",506,598,20,MUTED,regular);
-                if(events.available()) fit(c,"Next: "+events.next(today),506,628,21,450,WHITE,medium);
-            }
+        private void dailySummary(Canvas c) {
             int completed=PomodoroTimer.completedToday(getContext());
-            text(c,"Daily focus",1000,598,22,WHITE,regular);
-            text(c,completed+" / 8 sessions",1000,628,24,WHITE,medium);
-            for(int i=0;i<8;i++) fill(c,1000+i*51,647,1046+i*51,653,i<completed?INFO:LAYER);
+            text(c,"Daily focus",32,600,22,SECONDARY,regular);
+            text(c,completed+" / 8 sessions",32,634,30,WHITE,medium);
+            for(int i=0;i<8;i++) fill(c,340+i*70,612,402+i*70,620,i<completed?INFO:LAYER);
         }
 
         private void aircraftOverlay(Canvas c) {
@@ -905,13 +885,14 @@ public final class DashboardActivity extends Activity {
             MoonDisplay.Snapshot lunar=moon.snapshot(now.toInstant());
             PomodoroTimer.State state=PomodoroTimer.state(getContext());
             header(c);
-            focusClock(c,now,state);
+            focusClock(c,now,state,lunar);
+            line(c,925,86,925,653,BORDER);
+            line(c,32,355,900,355,BORDER);
             weatherPanel(c,weatherNow,now,weatherRecent);
             aqiPanel(c,aq,weatherNow,now,airRecent,weatherRecent);
-            line(c,32,374,1408,374,BORDER);
-            panchangaPanel(c,now,lunar);
-            line(c,32,563,1408,563,BORDER);
-            dailySummary(c,now);
+            line(c,32,558,900,558,BORDER);
+            dailySummary(c);
+            panchangaPanel(c,now);
             aircraftOverlay(c);
             if(accessibilityFocus!=View.NO_ID) {
                 paint.setColor(WHITE); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3);

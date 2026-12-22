@@ -28,7 +28,7 @@ Install the APK using Android Debug Bridge:
 adb install -r Hospet-Dashboard.apk
 ```
 
-Select **Hospet Dashboard** as the default Home app in Android settings. Tap the app-grid icon to open the drawer, the solar diagram or wind rose for their details, the Moon for its image, and the focus timer to reset it.
+Select **Hospet Dashboard** as the default Home app in Android settings. The Moon image and phase are displayed alongside the clock inside the focus progress outline. Tap the app-grid icon to open the drawer, the solar diagram or wind rose for their details, and the focus timer to reset it.
 
 ## Data and assets
 
