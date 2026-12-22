@@ -9,13 +9,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.media.AudioAttributes;
+import android.net.Uri;
 import java.time.Instant;
 import java.time.ZoneId;
 
 final class PomodoroTimer {
     static final long FOCUS = 25 * 60_000L;
     static final long BREAK = 5 * 60_000L;
-    private static final String CHANNEL = "pomodoro";
+    private static final String CHIME_CHANNEL="pomodoro-chime", SILENT_CHANNEL="pomodoro-quiet";
     private static final String DEADLINE = "deadline";
 
     static final class State {
@@ -110,10 +112,18 @@ final class PomodoroTimer {
         edit.apply();
         cancel(context);
         NotificationManager manager = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Pomodoro timer", NotificationManager.IMPORTANCE_HIGH));
+        boolean sound=DashboardSettings.store(context).getBoolean(DashboardSettings.CHIME,true);
+        String channelId=sound?CHIME_CHANNEL:SILENT_CHANNEL;
+        NotificationChannel channel=new NotificationChannel(channelId,sound?"Pomodoro completion":"Silent Pomodoro completion",
+            sound?NotificationManager.IMPORTANCE_DEFAULT:NotificationManager.IMPORTANCE_LOW);
+        if(sound) channel.setSound(Uri.parse("android.resource://"+context.getPackageName()+"/raw/pomodoro_chime"),
+            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        else channel.setSound(null,null);
+        channel.enableVibration(false);
+        manager.createNotificationChannel(channel);
         Intent open = new Intent(context, DashboardActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent launch = PendingIntent.getActivity(context, 26, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification notice = new Notification.Builder(context, CHANNEL)
+        Notification notice = new Notification.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(wasFocus ? "Focus complete" : "Break complete")
             .setContentText(wasFocus ? "Take a "+(nextDuration/TimerDial.MINUTE_MS)+"-minute break." : "Ready for another "+(nextDuration/TimerDial.MINUTE_MS)+"-minute session.")

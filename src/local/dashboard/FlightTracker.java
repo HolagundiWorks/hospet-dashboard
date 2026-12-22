@@ -38,7 +38,8 @@ final class FlightTracker {
     static final class Track {
         final String callsign;
         final FlightMotion motion;
-        Track(String callsign, FlightMotion motion) { this.callsign=callsign; this.motion=motion; }
+        final String details;
+        Track(String callsign, FlightMotion motion,String details) { this.callsign=callsign; this.motion=motion; this.details=details; }
     }
 
     FlightTracker(Context context, Runnable changed) {
@@ -50,7 +51,7 @@ final class FlightTracker {
     List<Track> tracks() { return tracks; }
     String status() { return status; }
 
-    void start() { running=true; schedule(0); }
+    void start() { if(!running) { running=true; schedule(0); } }
     void stop() { running=false; handler.removeCallbacks(pollTask); }
     void close() { stop(); worker.shutdownNow(); }
 
@@ -143,7 +144,12 @@ final class FlightTracker {
                 || !Double.isFinite(age) || age<0 || age>45) continue;
             String callsign=plane.optString("flight", "").trim().replaceAll("[^A-Za-z0-9-]", "");
             if(callsign.length()>12) callsign=callsign.substring(0,12);
-            result.add(new Track(callsign,new FlightMotion(latitude,longitude,track,speed,elapsedNow-Math.round(age*1000))));
+            double altitude=plane.optDouble("alt_baro",plane.optDouble("alt_geom"));
+            double heading=plane.optDouble("true_heading");
+            boolean hasHeading=Double.isFinite(heading) && heading>=0 && heading<360;
+            String details=(Double.isFinite(altitude)?String.format(java.util.Locale.ENGLISH,"%,d ft · ",Math.round(altitude)):"")
+                +String.format(java.util.Locale.ENGLISH,"%03d° %s",Math.round(hasHeading?heading:track)%360,hasHeading?"HDG":"TRK");
+            result.add(new Track(callsign,new FlightMotion(latitude,longitude,track,speed,elapsedNow-Math.round(age*1000)),details));
         }
         return result;
     }

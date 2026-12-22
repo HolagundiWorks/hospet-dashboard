@@ -40,7 +40,7 @@ final class LauncherPanel extends FrameLayout {
     private FrameLayout drawer;
     private LinearLayout drawerApps;
 
-    LauncherPanel(Activity activity, View dashboard) {
+    LauncherPanel(Activity activity, View dashboard, Runnable dashboardSettings) {
         super(activity);
         this.activity = activity;
         packages = activity.getPackageManager();
@@ -69,10 +69,14 @@ final class LauncherPanel extends FrameLayout {
         railArea.addView(sectionDivider, sectionParams);
         rail = column();
         rail.setPadding(0, dp(5), 0, dp(5));
-        ImageView all = launcherIcon();
+        ImageView all = railIcon("carbon_application");
         all.setContentDescription("All apps");
         all.setOnClickListener(view -> openDrawer());
         rail.addView(all, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(42)));
+        ImageView settings = railIcon("carbon_settings__adjust");
+        settings.setContentDescription("Dashboard settings");
+        settings.setOnClickListener(view -> dashboardSettings.run());
+        rail.addView(settings, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(42)));
         View divider = new View(activity);
         divider.setBackgroundColor(BORDER);
         LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(1));
@@ -106,9 +110,9 @@ final class LauncherPanel extends FrameLayout {
         return layout;
     }
 
-    private ImageView launcherIcon() {
+    private ImageView railIcon(String name) {
         ImageView image = new ImageView(activity);
-        int resource = getResources().getIdentifier("carbon_application", "drawable", activity.getPackageName());
+        int resource = getResources().getIdentifier(name, "drawable", activity.getPackageName());
         image.setImageDrawable(activity.getDrawable(resource));
         image.setColorFilter(WHITE);
         image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);

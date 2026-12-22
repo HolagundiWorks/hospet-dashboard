@@ -68,6 +68,14 @@ final class SunPathDiagram {
         return nearest;
     }
 
+    String readout(int minute) {
+        int index=minute-sunrise;
+        if(index<0 || index>=sunDirections.length) return "";
+        SkyProjection.Horizontal sun=sunDirections[index];
+        double azimuth=(Math.toDegrees(Math.atan2(sun.east,sun.north))+360)%360;
+        return String.format(java.util.Locale.ENGLISH,"Az %d° · El %d°",Math.round(azimuth)%360,Math.round(sun.altitude()));
+    }
+
     void draw(Canvas canvas,int minute) {
         int index=minute-sunrise;
         boolean daylight=index>=0 && index<sunDirections.length;

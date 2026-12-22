@@ -42,6 +42,15 @@ final class PanchangaEvents {
 
     String today(LocalDate day) { return entries.get(day); }
 
+    java.util.List<String> upcoming(LocalDate day,int limit) {
+        java.util.List<String> result=new java.util.ArrayList<>();
+        for(Map.Entry<LocalDate,String> event:entries.tailMap(day,false).entrySet()) {
+            if(result.size()>=limit) break;
+            result.add(event.getKey().format(DateTimeFormatter.ofPattern("dd MMM",Locale.ENGLISH))+" · "+event.getValue());
+        }
+        return result;
+    }
+
     String next(LocalDate day) {
         Map.Entry<LocalDate, String> event = entries.higherEntry(day);
         if (event == null) return "No upcoming entry published";

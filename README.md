@@ -32,12 +32,15 @@ adb install -r Hospet-Dashboard.apk
 
 Select **Hospet Dashboard** as the default Home app in Android settings. The clock, circular Pomodoro timer and weather have separate sections, and the Moon image and phase sit above the Panchānga column. Drag the outer focus ring clockwise to set a duration between zero and sixty minutes. Tap the time to start or pause, and double-tap it to reset to the selected duration. Changing the ring pauses the timer and prepares the selected duration.
 
-The sun-path diagram shows an illustrative architectural model and the calculated solar trajectory for Hospet. Drag the yellow sun across the dotted path to preview the corresponding time and ground shadows. Tap the time label to return to the live sun. Tap the app-grid icon to open the drawer or the wind rose for its details.
+The sun-path diagram shows an illustrative architectural model and the calculated solar trajectory for Hospet. Drag the yellow sun across the dotted path to preview the corresponding time, azimuth, elevation and ground shadows. Tap the time label to return to the live sun. Tap the app-grid icon to open the drawer or the wind rose for its details.
+
+The timer ring is blue for focus and green for breaks. The settings icon opens dashboard preferences for the completion chime, automatic night dimming, night brightness, constellation background and aircraft display. Weather includes a compact 24-hour temperature forecast. Panchānga shows the next two published events and an approximate Tithi ending when the sunrise Tithi matches the Matha's daily listing. Aircraft labels include reported altitude and heading or ground track when available.
 
 ## Data and assets
 
 - [Open-Meteo](https://open-meteo.com/) supplies weather and modeled air quality.
 - [Sri Raghavendra Swamy Matha](https://srsmatha.org/panchanga.php) supplies the daily Panchānga and [festival calendar](https://srsmatha.org/panchangadays.php).
+- [NASA/JPL Horizons](https://ssd-api.jpl.nasa.gov/doc/horizons.html) supplies geocentric Sun and Moon longitude samples for the approximate Tithi ending, calculated by interpolating the next 12-degree lunar elongation boundary.
 - [NASA Scientific Visualization Studio](https://svs.gsfc.nasa.gov/) supplies Moon imagery and metadata. The bundled metadata covers 2026 and 2027.
 - [D3-Celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn supplies the J2000 constellation line catalog. Its license is included in `assets/D3-Celestial-LICENSE.txt`.
 - [adsb.lol](https://www.adsb.lol/docs/open-data/api) supplies reported aircraft positions under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) data license. Coverage varies by receiver availability. The dashboard is intended for ambient viewing.

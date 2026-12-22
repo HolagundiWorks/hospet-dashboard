@@ -1,0 +1,18 @@
+package local.dashboard;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+final class DashboardSettings {
+    static final String NIGHT_DIM="night-dim", NIGHT_BRIGHTNESS="night-brightness";
+    static final String CHIME="completion-chime", SKY="constellations", AIRCRAFT="aircraft";
+    static final int DEFAULT_BRIGHTNESS=20;
+
+    static SharedPreferences store(Context context) {
+        return context.getSharedPreferences("dashboard-settings",Context.MODE_PRIVATE);
+    }
+
+    static int nightBrightness(SharedPreferences data) {
+        return Math.max(10,Math.min(60,data.getInt(NIGHT_BRIGHTNESS,DEFAULT_BRIGHTNESS)));
+    }
+}

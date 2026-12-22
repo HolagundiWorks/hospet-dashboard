@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $destination = Join-Path $PSScriptRoot 'res\drawable'
 New-Item -ItemType Directory -Force $destination | Out-Null
-$names = @('application','notification','timer','play--filled--alt','pause--filled','reset','calendar','sun','partly-cloudy','cloudy','rain','thunderstorm','fog','windy','warning--alt','moon','star','renew','triangle--outline','checkmark','information','sunrise','sunset','location','settings','keyboard','home','plane')
+$names = @('application','notification','timer','play--filled--alt','pause--filled','reset','calendar','sun','partly-cloudy','cloudy','rain','thunderstorm','fog','windy','warning--alt','moon','star','renew','triangle--outline','checkmark','information','sunrise','sunset','location','settings','settings--adjust','keyboard','home','plane')
 
 foreach ($name in $names) {
     [xml]$svg = Get-Content -LiteralPath (Join-Path $PSScriptRoot "carbon-$name.svg") -Raw

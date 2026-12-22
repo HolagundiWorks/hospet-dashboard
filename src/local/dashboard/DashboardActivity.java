@@ -55,7 +55,7 @@ import java.util.regex.Pattern;
 
 public final class DashboardActivity extends Activity {
     private static final ZoneId HOSPET = ZoneId.of("Asia/Kolkata");
-    private static final String WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=15.26954&longitude=76.38710&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&hourly=wind_direction_10m,precipitation_probability&past_days=1&timezone=Asia%2FKolkata&forecast_days=2";
+    private static final String WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=15.26954&longitude=76.38710&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&hourly=wind_direction_10m,precipitation_probability,temperature_2m&past_days=1&timezone=Asia%2FKolkata&forecast_days=2";
     private static final String AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=15.26954&longitude=76.38710&current=us_aqi,pm2_5&timezone=Asia%2FKolkata";
     private static final String MATHA_URL = "https://srsmatha.org/panchanga.php?pdate=";
     private static final String EVENTS_URL = "https://srsmatha.org/panchangadays.php";
@@ -72,7 +72,10 @@ public final class DashboardActivity extends Activity {
     private MoonDisplay moon;
     private ConstellationSky sky;
     private FlightTracker flights;
-    private SharedPreferences cache;
+    private SharedPreferences cache, settings;
+    private TithiTransition.Result transition;
+    private String transitionDate="";
+    private long brightnessMinute=Long.MIN_VALUE;
     private JSONObject weather;
     private JSONObject air;
     private String[] panchanga;
@@ -102,6 +105,7 @@ public final class DashboardActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             dashboard.invalidate();
+            updateBrightness(false);
             if (System.currentTimeMillis() - lastRefresh >= REFRESH_MS) refresh();
             handler.postDelayed(this, 1000);
         }
@@ -112,6 +116,14 @@ public final class DashboardActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (android.os.Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true);
         cache = getSharedPreferences("dashboard-data", MODE_PRIVATE);
+        settings = DashboardSettings.store(this);
+        transitionDate=cache.getString("transition-date","");
+        transition=new TithiTransition.Result(cache.getInt("transition-number",0),cache.getLong("transition-end",0));
+        if(transitionDate.isEmpty()) try {
+            JSONObject seed=new JSONObject(asset("tithi-transition.json"));
+            transitionDate=seed.getString("date");
+            transition=new TithiTransition.Result(seed.getInt("number"),seed.getLong("endMillis"));
+        } catch(Exception ignored) { }
         weather = loadJson("weather", "weather.json");
         air = loadJson("air", "air.json");
         String cachedPage = cache.getString("panchanga", asset("panchanga.html"));
@@ -124,7 +136,7 @@ public final class DashboardActivity extends Activity {
         sky = new ConstellationSky(this);
         dashboard = new DashboardView(this);
         flights = new FlightTracker(this, dashboard::invalidate);
-        launcherPanel = new LauncherPanel(this,dashboard);
+        launcherPanel = new LauncherPanel(this,dashboard,this::showDashboardSettings);
         setContentView(launcherPanel);
         immersive();
     }
@@ -147,7 +159,8 @@ public final class DashboardActivity extends Activity {
         super.onStart();
         registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (System.currentTimeMillis() - lastRefresh >= REFRESH_MS) refresh();
-        flights.start();
+        if(settings.getBoolean(DashboardSettings.AIRCRAFT,true)) flights.start();
+        updateBrightness(true);
         handler.post(tick);
     }
 
@@ -172,6 +185,83 @@ public final class DashboardActivity extends Activity {
     private void immersive() {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN |
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    private void updateBrightness(boolean force) {
+        ZonedDateTime now=ZonedDateTime.now(HOSPET);
+        long minute=now.toEpochSecond()/60;
+        if(!force && minute==brightnessMinute) return;
+        brightnessMinute=minute;
+        int[] solar=solarMinutes(now.toLocalDate());
+        int localMinute=now.getHour()*60+now.getMinute();
+        boolean night=localMinute<solar[0] || localMinute>=solar[1];
+        float brightness=night && settings.getBoolean(DashboardSettings.NIGHT_DIM,true)
+            ? DashboardSettings.nightBrightness(settings)/100f : -1f;
+        WindowManager.LayoutParams attrs=getWindow().getAttributes();
+        if(attrs.screenBrightness!=brightness) {
+            attrs.screenBrightness=brightness;
+            getWindow().setAttributes(attrs);
+        }
+    }
+
+    private int dp(int value) { return Math.round(value*getResources().getDisplayMetrics().density); }
+
+    private void addToggle(android.widget.LinearLayout panel,String label,String key,Runnable changed) {
+        android.widget.Switch control=new android.widget.Switch(this);
+        control.setText(label);
+        control.setTextColor(0xfff4f4f4);
+        control.setTextSize(16);
+        control.setPadding(0,dp(9),0,dp(9));
+        control.setThumbTintList(new android.content.res.ColorStateList(
+            new int[][]{{android.R.attr.state_checked},{}},new int[]{0xff4589ff,0xffa2a9b0}));
+        control.setTrackTintList(new android.content.res.ColorStateList(
+            new int[][]{{android.R.attr.state_checked},{}},new int[]{0xff0f62fe,0xff4d5358}));
+        control.setChecked(settings.getBoolean(key,true));
+        control.setOnCheckedChangeListener((button,checked)->{
+            settings.edit().putBoolean(key,checked).apply();
+            changed.run();
+        });
+        panel.addView(control,new android.widget.LinearLayout.LayoutParams(-1,-2));
+    }
+
+    private void showDashboardSettings() {
+        android.widget.LinearLayout panel=new android.widget.LinearLayout(this);
+        panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+        panel.setPadding(dp(24),dp(8),dp(24),dp(8));
+        addToggle(panel,"Automatic night dim",DashboardSettings.NIGHT_DIM,()->updateBrightness(true));
+        android.widget.TextView brightness=new android.widget.TextView(this);
+        brightness.setTextColor(0xffc1c7cd);
+        brightness.setTextSize(14);
+        brightness.setText("Night brightness · "+DashboardSettings.nightBrightness(settings)+"%");
+        panel.addView(brightness);
+        android.widget.SeekBar slider=new android.widget.SeekBar(this);
+        slider.setMax(50); slider.setProgress(DashboardSettings.nightBrightness(settings)-10);
+        slider.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff4589ff));
+        slider.setThumbTintList(android.content.res.ColorStateList.valueOf(0xff4589ff));
+        slider.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff4d5358));
+        slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar bar,int progress,boolean fromUser) {
+                settings.edit().putInt(DashboardSettings.NIGHT_BRIGHTNESS,progress+10).apply();
+                brightness.setText("Night brightness · "+(progress+10)+"%");
+                updateBrightness(true);
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar bar) { }
+            public void onStopTrackingTouch(android.widget.SeekBar bar) { }
+        });
+        panel.addView(slider);
+        addToggle(panel,"Completion chime",DashboardSettings.CHIME,()->{});
+        addToggle(panel,"Constellation background",DashboardSettings.SKY,dashboard::invalidate);
+        addToggle(panel,"Live aircraft",DashboardSettings.AIRCRAFT,()->{
+            if(settings.getBoolean(DashboardSettings.AIRCRAFT,true)) flights.start(); else flights.stop();
+            dashboard.invalidate();
+        });
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        scroll.addView(panel);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Dashboard settings").setView(scroll)
+            .setPositiveButton("Close",(d,w)->immersive()).create();
+        dialog.show();
+        if(dialog.getWindow()!=null) dialog.getWindow().setBackgroundDrawable(new ColorDrawable(0xff262626));
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(0xff4589ff);
     }
 
     private String asset(String name) {
@@ -228,6 +318,8 @@ public final class DashboardActivity extends Activity {
         lastRefresh = System.currentTimeMillis();
         String today = LocalDate.now(HOSPET).toString();
         boolean refreshEvents = !today.equals(eventsDate);
+        boolean refreshTransition=!today.equals(transitionDate);
+        int rise=solarMinutes(LocalDate.parse(today))[0];
         executor.execute(() -> {
             JSONObject freshWeather = null, freshAir = null;
             String[] freshPanchanga = null;
@@ -274,6 +366,18 @@ public final class DashboardActivity extends Activity {
                 refreshing = false;
                 dashboard.invalidate();
             });
+            if(refreshTransition) try {
+                LocalDate day=LocalDate.parse(today);
+                String lunar=new JSONObject(fetch(TithiTransition.url(day,301))).getString("result");
+                String solar=new JSONObject(fetch(TithiTransition.url(day,10))).getString("result");
+                TithiTransition.Result calculated=TithiTransition.calculate(lunar,solar,day,rise);
+                if(calculated!=null) handler.post(() -> {
+                    transition=calculated; transitionDate=today;
+                    cache.edit().putString("transition-date",today).putInt("transition-number",calculated.number)
+                        .putLong("transition-end",calculated.endMillis).apply();
+                    dashboard.invalidate();
+                });
+            } catch(Exception failure) { android.util.Log.w("HospetDashboard","Tithi ephemeris refresh failed",failure); }
             moon.refresh(Instant.now());
             handler.post(() -> dashboard.invalidate());
         });
@@ -479,7 +583,7 @@ public final class DashboardActivity extends Activity {
                 case EVENT_CONTROL:
                     LocalDate today = LocalDate.now(HOSPET);
                     String festival = events.today(today);
-                    showMessage("Panchānga events", (festival == null ? "No festival listed today" : festival) + "\n\nNext: " + events.next(today) + "\n\nSri Raghavendra Swamy Matha");
+                    showMessage("Panchānga events", (festival == null ? "No festival listed today" : festival) + "\n\nNext: " + String.join("\n",events.upcoming(today,5)) + "\n\nSri Raghavendra Swamy Matha\nTithi ending: estimated from NASA/JPL Horizons");
                     break;
                 case WIND_CONTROL:
                     JSONObject currentWeather=current(weather);
@@ -775,13 +879,13 @@ public final class DashboardActivity extends Activity {
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(6); paint.setColor(LAYER);
             c.drawCircle(cx,cy,radius,paint);
             float sweep=TimerDial.sweepDegrees(remaining);
-            paint.setColor(INFO);
+            paint.setColor(state.focus?INFO:SUCCESS);
             paint.setStrokeCap(Paint.Cap.ROUND);
             c.drawArc(cx-radius,cy-radius,cx+radius,cy+radius,-90,sweep,false,paint);
             paint.setStrokeCap(Paint.Cap.BUTT); paint.setStyle(Paint.Style.FILL);
             double handleAngle=Math.toRadians(sweep-90);
             float handleX=cx+radius*(float)Math.cos(handleAngle), handleY=cy+radius*(float)Math.sin(handleAngle);
-            paint.setColor(INFO); paint.setStyle(Paint.Style.FILL); c.drawCircle(handleX,handleY,8,paint);
+            paint.setColor(state.focus?INFO:SUCCESS); paint.setStyle(Paint.Style.FILL); c.drawCircle(handleX,handleY,8,paint);
             paint.setColor(WHITE); c.drawCircle(handleX,handleY,4,paint);
             long seconds=(remaining+999)/1000;
             String timer=String.format(Locale.ENGLISH,"%02d:%02d",seconds/60,seconds%60);
@@ -830,6 +934,7 @@ public final class DashboardActivity extends Activity {
             paint.setTypeface(medium); paint.setTextSize(20);
             text(c,time,601-paint.measureText(time),390,20,solarPreviewMinute>=0?WARNING:SECONDARY,medium);
             sunDiagram.draw(c,minute);
+            if(solarPreviewMinute>=0) centeredFit(c,sunDiagram.readout(minute),318,649,19,240,WARNING,medium);
             icon(c,"sunrise",32,632,20,MUTED);
             text(c,hhmm(solar[0]),58,649,21,WHITE,mono);
             String sunset=hhmm(solar[1]);
@@ -891,13 +996,14 @@ public final class DashboardActivity extends Activity {
         }
 
         private void windPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean weatherRecent) {
+            temperatureTrend(c,now);
             text(c,"Wind",365,268,21,SECONDARY,regular);
             if(weatherRecent && current.has("wind_direction_10m") && !current.isNull("wind_direction_10m") && !current.isNull("wind_speed_10m")) {
                 double degrees=current.optDouble("wind_direction_10m");
-                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),365,309,32,372,WHITE,medium);
+                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),365,309,29,184,WHITE,medium);
                 windRose(c,now,degrees);
             } else {
-                fit(c,"Unavailable",365,309,25,372,MUTED,regular);
+                fit(c,"Unavailable",365,309,25,184,MUTED,regular);
                 windRose(c,now,Double.NaN);
             }
         }
@@ -959,7 +1065,12 @@ public final class DashboardActivity extends Activity {
                 panchangaField(c,241,"Aayana",ayana,WHITE);
                 line(c,950,254,1408,254,BORDER);
                 fit(c,tithi,950,294,38,458,WHITE,semibold);
-                text(c,paksha+(number>0?" · "+number:""),950,320,23,SECONDARY,medium);
+                fit(c,paksha+(number>0?" · "+number:""),950,320,23,250,SECONDARY,medium);
+                int absolute=number+(paksha.toLowerCase(Locale.ENGLISH).contains("krishna")?15:0);
+                if(number>0 && transitionDate.equals(today.toString()) && transition.number==absolute && transition.endMillis>0) {
+                    String ending=(transition.endMillis>now.toInstant().toEpochMilli()?"Ends ~":"Ended ~")+CLOCK_WITH_PERIOD.format(Instant.ofEpochMilli(transition.endMillis).atZone(HOSPET));
+                    paint.setTypeface(regular); paint.setTextSize(20); text(c,ending,1408-paint.measureText(ending),320,20,SECONDARY,regular);
+                }
                 line(c,950,332,1408,332,BORDER);
                 panchangaField(c,361,"Rutu",rutu,WHITE);
                 panchangaField(c,393,"Nakshatra",nak,WHITE);
@@ -975,8 +1086,38 @@ public final class DashboardActivity extends Activity {
             if(festival!=null) fit(c,festival,950,558,25,458,WHITE,semibold);
             else {
                 fit(c,events.available()?"No festival listed today":"Festival list unavailable",950,554,21,458,SECONDARY,regular);
-                if(events.available()) fit(c,"Next: "+events.next(today),950,588,24,458,WHITE,medium);
+
             }
+            int row=0; for(String upcoming:events.upcoming(today,2)) {
+                fit(c,(row==0?"Next · ":"")+upcoming,950,588+row*29,21,458,row==0?WHITE:SECONDARY,regular); row++;
+            }
+        }
+
+        private void temperatureTrend(Canvas c,ZonedDateTime now) {
+            try {
+                JSONObject hourly=weather.getJSONObject("hourly");
+                JSONArray times=hourly.getJSONArray("time"), values=hourly.getJSONArray("temperature_2m");
+                LocalDateTime start=now.toLocalDateTime().withMinute(0).withSecond(0).withNano(0);
+                double[] samples=new double[25]; java.util.Arrays.fill(samples,Double.NaN);
+                double low=Double.POSITIVE_INFINITY, high=Double.NEGATIVE_INFINITY;
+                for(int i=0;i<times.length();i++) {
+                    long hour=java.time.Duration.between(start,LocalDateTime.parse(times.getString(i))).toHours();
+                    if(hour<0 || hour>24 || values.isNull(i)) continue;
+                    double value=values.getDouble(i);
+                    samples[(int)hour]=value; low=Math.min(low,value); high=Math.max(high,value);
+                }
+                if(!Double.isFinite(low)||!Double.isFinite(high)) return;
+                text(c,"Next 24h · °C",555,259,17,SECONDARY,regular);
+                Path trend=new Path(); boolean joined=false;
+                for(int i=0;i<samples.length;i++) {
+                    if(!Double.isFinite(samples[i])) { joined=false; continue; }
+                    float x=555+185*i/24f, y=322-(float)((samples[i]-low)/Math.max(1,high-low))*42;
+                    if(joined) trend.lineTo(x,y); else trend.moveTo(x,y);
+                    joined=true;
+                }
+                paint.setColor(INFO); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.5f);
+                c.drawPath(trend,paint); paint.setStyle(Paint.Style.FILL);
+            } catch(Exception ignored) { }
         }
 
         private String rahuKala(LocalDate date) {
@@ -994,7 +1135,7 @@ public final class DashboardActivity extends Activity {
         }
 
         private void aircraftOverlay(Canvas c) {
-            if(flights==null) return;
+            if(flights==null || !settings.getBoolean(DashboardSettings.AIRCRAFT,true)) return;
             long now=android.os.SystemClock.elapsedRealtime();
             boolean animated=false, visible=false;
             float unitsPerMile=HEIGHT/30f;
@@ -1012,13 +1153,15 @@ public final class DashboardActivity extends Activity {
                 c.save(); c.translate(x,y); c.rotate((float)flight.motion.trackDegrees);
                 icon(c,"plane",-14,-14,28,INFO);
                 c.restore();
-                if(!flight.callsign.isEmpty()) {
+                if(!flight.callsign.isEmpty() || !flight.details.isEmpty()) {
                     paint.setTypeface(medium); paint.setTextSize(16);
                     float width=paint.measureText(flight.callsign)+12;
+                    paint.setTextSize(14); width=Math.max(width,paint.measureText(flight.details)+12);
                     float labelX=Math.min(Math.max(x-width/2,3),WIDTH-width-3);
-                    float labelY=y+42>HEIGHT?y-28:y+40;
-                    fill(c,labelX,labelY-19,labelX+width,labelY+3,BACKGROUND);
+                    float labelY=y+65>HEIGHT?y-47:y+39;
+                    fill(c,labelX,labelY-19,labelX+width,labelY+22,BACKGROUND);
                     centered(c,flight.callsign,labelX+width/2,labelY,16,INFO,medium);
+                    centered(c,flight.details,labelX+width/2,labelY+18,14,SECONDARY,regular);
                 }
             }
             if(visible) centered(c,"ADS-B · adsb.lol",720,39,16,MUTED,regular);
@@ -1033,7 +1176,7 @@ public final class DashboardActivity extends Activity {
             boolean weatherRecent=recent(weatherNow,now,120), airRecent=recent(aq,now,180);
             MoonDisplay.Snapshot lunar=moon.snapshot(now.toInstant());
             PomodoroTimer.State state=PomodoroTimer.state(getContext());
-            sky.draw(c,now.toInstant(),WIDTH,HEIGHT);
+            if(settings.getBoolean(DashboardSettings.SKY,true)) sky.draw(c,now.toInstant(),WIDTH,HEIGHT);
             header(c);
             moonHeader(c,lunar);
             clockPanel(c,now);
