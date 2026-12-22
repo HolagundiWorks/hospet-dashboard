@@ -100,8 +100,8 @@ final class SunPathDiagram {
         block(canvas,BUILDINGS[3]);
         for(double e=.8;e<2.2;e+=.27) line(canvas,e,-.95,2.56,e,.25,2.56,night?0xff697077:0xffc6c6c6,0.8f);
         if(Double.isFinite(windFromDegrees) && Double.isFinite(windSpeed) && windSpeed>0) {
-            // Composite the entire airflow layer at 20% opacity, including intersections and heads.
-            canvas.saveLayerAlpha(32,395,608,634,51);
+            // Composite the entire airflow layer at 50% opacity, including intersections and heads.
+            canvas.saveLayerAlpha(32,395,608,634,128);
             windArrows(canvas,windFromDegrees,windSpeed,temperature,elapsedMillis);
             canvas.restore();
         } else lastWindFrame=0;
@@ -236,7 +236,7 @@ final class SunPathDiagram {
             int opacity=(int)Math.round(255*vortex.strength);
             if(opacity<8) continue;
             paint.setColor((color&0x00ffffff)|(opacity<<24));
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3.1f);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3.8f);
             paint.setStrokeCap(Paint.Cap.ROUND); canvas.drawPath(wakePath,paint);
             if(previousVisible==null || lastVisible==null) continue;
             float dx=lastVisible.x-previousVisible.x,dy=lastVisible.y-previousVisible.y;
@@ -245,8 +245,8 @@ final class SunPathDiagram {
             dx/=length; dy/=length;
             float x=lastVisible.x,y=lastVisible.y;
             windHead.reset(); windHead.moveTo(x,y);
-            windHead.lineTo(x-dx*11-dy*5.5f,y-dy*11+dx*5.5f);
-            windHead.lineTo(x-dx*11+dy*5.5f,y-dy*11-dx*5.5f);
+            windHead.lineTo(x-dx*13-dy*6.5f,y-dy*13+dx*6.5f);
+            windHead.lineTo(x-dx*13+dy*6.5f,y-dy*13-dx*6.5f);
             windHead.close();
             paint.setStyle(Paint.Style.FILL); canvas.drawPath(windHead,paint);
             paint.setStrokeCap(Paint.Cap.BUTT);

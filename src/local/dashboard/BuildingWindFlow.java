@@ -91,15 +91,15 @@ final class BuildingWindFlow {
                 double side=(number&1)==0?1:-1;
                 double height=.58+.15*Math.sin(age*2.1+number);
                 double lateral=centerCross+side*halfWidth*(.53+.12*age);
-                double radius=.31+.115*age;
-                double along=leeAt(lateral,height)+radius+.24+.64*age;
-                double fade=Math.min(1,age/.28)*Math.max(0,1-age/LIFETIME);
+                double radius=.43+.145*age;
+                double along=leeAt(lateral,height)+radius+.23+.52*age;
+                double fade=Math.min(1,age/.22)*Math.max(0,Math.min(1,(LIFETIME-age)/1.15));
                 Vortex vortex=new Vortex(fade);
                 // A particle trail follows the circulation of the convecting, expanding eddy.
                 double angle=side*(age*3.8+number*.72);
-                for(int i=0;i<=22;i++) {
-                    double fraction=i/22.0;
-                    double phase=angle-side*(1-fraction)*Math.PI*1.45;
+                for(int i=0;i<=30;i++) {
+                    double fraction=i/30.0;
+                    double phase=angle-side*(1-fraction)*Math.PI*1.8;
                     double r=radius*(.55+.45*fraction);
                     double s=along+r*Math.cos(phase),c=lateral+r*Math.sin(phase);
                     double e=eastward*s+crossEast*c,n=northward*s+crossNorth*c;
