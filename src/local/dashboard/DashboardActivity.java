@@ -371,7 +371,7 @@ public final class DashboardActivity extends Activity {
         private final RectF appHit = new RectF(20, 0, 197, 93);
         private final RectF alertHit = new RectF(630, 365, 905, 463);
         private final RectF timerHit = new RectF(363, 101, 597, 335);
-        private final RectF solarHit = new RectF(250, 365, 615, 653);
+        private final RectF solarHit = new RectF(32, 365, 615, 653);
         private final RectF eventHit = new RectF(945, 511, 1408, 665);
         private final RectF windHit = new RectF(630, 464, 905, 653);
         private float touchStartY;
@@ -631,8 +631,16 @@ public final class DashboardActivity extends Activity {
             text(c,"HOSPET / IST",32,39,23,WHITE,semibold);
             String level=battery<0?"--":battery+"%";
             paint.setTypeface(medium); paint.setTextSize(23);
-            text(c,level,1408-paint.measureText(level),39,23,batteryColor(),medium);
-            line(c,32,64,1408,64,BORDER);
+            text(c,level,1240-paint.measureText(level),39,23,batteryColor(),medium);
+            line(c,32,64,1260,64,BORDER);
+        }
+
+        private void moonHeader(Canvas c, MoonDisplay.Snapshot lunar) {
+            float size=129, right=1408, top=64-size*.30f;
+            if(lunar.image!=null) c.drawBitmap(lunar.image,null,new RectF(right-size,top,right,top+size),moonPaint);
+            else icon(c,"moon",right-size+22,top+22,size-44,MUTED);
+            fit(c,lunar.phase,950,100,26,305,WHITE,semibold);
+            fit(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",950,129,21,305,SECONDARY,regular);
         }
 
         private void clockPanel(Canvas c, ZonedDateTime now) {
@@ -678,7 +686,7 @@ public final class DashboardActivity extends Activity {
 
         private void solarPath(Canvas c, ZonedDateTime now) {
             int[] solar=solarMinutes(now.toLocalDate());
-            float left=258, right=601, bottom=558, height=132;
+            float left=32, right=601, bottom=558, height=138;
             centered(c,"Sun path",(left+right)/2,391,21,SECONDARY,regular);
             Path curve=new Path(); curve.moveTo(left,bottom);
             for(int i=1;i<=40;i++) {
@@ -697,14 +705,6 @@ public final class DashboardActivity extends Activity {
             text(c,hhmm(solar[0]),left+26,589,21,WHITE,mono);
             icon(c,"sunset",right-90,572,20,MUTED);
             text(c,hhmm(solar[1]),right-64,589,21,WHITE,mono);
-        }
-
-        private void celestialPanel(Canvas c, ZonedDateTime now, MoonDisplay.Snapshot lunar) {
-            if(lunar.image!=null) c.drawBitmap(lunar.image,null,new RectF(63,385,235,557),moonPaint);
-            else icon(c,"moon",93,415,112,MUTED);
-            centeredFit(c,lunar.phase,149,589,23,225,WHITE,semibold);
-            centeredFit(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",149,616,19,225,SECONDARY,regular);
-            solarPath(c,now);
         }
 
         private void windRose(Canvas c, ZonedDateTime now, double degrees) {
@@ -818,28 +818,28 @@ public final class DashboardActivity extends Activity {
                 String yoga=clean(yogakarana[0].replace(" Yoge",""));
                 String karana=yogakarana.length>1?clean(yogakarana[1].replace(" Karana","")):"—";
                 String rutu=clean(season[0].replaceAll("(?i)\\s*Rutu",""));
-                panchangaField(c,108,"Samvatsara",year,WHITE);
-                panchangaField(c,145,"Masa",masa,WHITE);
-                panchangaField(c,182,"Aayana",ayana,WHITE);
-                line(c,950,198,1408,198,BORDER);
-                fit(c,tithi,950,245,42,458,WHITE,semibold);
-                text(c,paksha+(number>0?" · "+number:""),950,276,24,SECONDARY,medium);
-                line(c,950,292,1408,292,BORDER);
-                panchangaField(c,328,"Rutu",rutu,WHITE);
-                panchangaField(c,365,"Nakshatra",nak,WHITE);
-                panchangaField(c,402,"Yoga",yoga,WHITE);
-                panchangaField(c,439,"Karana",karana,WHITE);
+                panchangaField(c,181,"Samvatsara",year,WHITE);
+                panchangaField(c,211,"Masa",masa,WHITE);
+                panchangaField(c,241,"Aayana",ayana,WHITE);
+                line(c,950,254,1408,254,BORDER);
+                fit(c,tithi,950,294,38,458,WHITE,semibold);
+                text(c,paksha+(number>0?" · "+number:""),950,320,23,SECONDARY,medium);
+                line(c,950,332,1408,332,BORDER);
+                panchangaField(c,361,"Rutu",rutu,WHITE);
+                panchangaField(c,393,"Nakshatra",nak,WHITE);
+                panchangaField(c,425,"Yoga",yoga,WHITE);
+                panchangaField(c,457,"Karana",karana,WHITE);
             } else {
-                fit(c,"Today's Panchānga unavailable",950,130,32,458,WHITE,medium);
+                fit(c,"Today's Panchānga unavailable",950,181,32,458,WHITE,medium);
             }
-            line(c,950,460,1408,460,BORDER);
-            panchangaField(c,493,"Rahu Kala",rahuKala(today),WARNING);
-            line(c,950,511,1408,511,BORDER);
+            line(c,950,475,1408,475,BORDER);
+            panchangaField(c,504,"Rahu Kala",rahuKala(today),WARNING);
+            line(c,950,520,1408,520,BORDER);
             String festival=events.today(today);
-            if(festival!=null) fit(c,festival,950,550,25,458,WHITE,semibold);
+            if(festival!=null) fit(c,festival,950,558,25,458,WHITE,semibold);
             else {
-                fit(c,events.available()?"No festival listed today":"Festival list unavailable",950,546,21,458,SECONDARY,regular);
-                if(events.available()) fit(c,"Next: "+events.next(today),950,580,24,458,WHITE,medium);
+                fit(c,events.available()?"No festival listed today":"Festival list unavailable",950,554,21,458,SECONDARY,regular);
+                if(events.available()) fit(c,"Next: "+events.next(today),950,588,24,458,WHITE,medium);
             }
         }
 
@@ -898,6 +898,7 @@ public final class DashboardActivity extends Activity {
             MoonDisplay.Snapshot lunar=moon.snapshot(now.toInstant());
             PomodoroTimer.State state=PomodoroTimer.state(getContext());
             header(c);
+            moonHeader(c,lunar);
             clockPanel(c,now);
             line(c,345,86,345,345,BORDER);
             focusPanel(c,state);
@@ -905,7 +906,7 @@ public final class DashboardActivity extends Activity {
             weatherPanel(c,weatherNow,now,weatherRecent);
             line(c,925,86,925,653,BORDER);
             line(c,32,355,900,355,BORDER);
-            celestialPanel(c,now,lunar);
+            solarPath(c,now);
             aqiPanel(c,aq,weatherNow,now,airRecent,weatherRecent);
             panchangaPanel(c,now);
             aircraftOverlay(c);
