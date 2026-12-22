@@ -188,15 +188,22 @@ public final class DashboardActivity extends Activity {
     }
 
     private void updateBrightness(boolean force) {
-        ZonedDateTime now=ZonedDateTime.now(HOSPET);
+        updateBrightness(force,ZonedDateTime.now(HOSPET));
+    }
+
+    private void updateBrightness(boolean force,ZonedDateTime now) {
         long minute=now.toEpochSecond()/60;
         if(!force && minute==brightnessMinute) return;
         brightnessMinute=minute;
         int[] solar=solarMinutes(now.toLocalDate());
         int localMinute=now.getHour()*60+now.getMinute();
         boolean night=localMinute<solar[0] || localMinute>=solar[1];
-        float brightness=night && settings.getBoolean(DashboardSettings.NIGHT_DIM,true)
-            ? DashboardSettings.nightBrightness(settings)/100f : -1f;
+        float brightness=-1f;
+        if(night && settings.getBoolean(DashboardSettings.NIGHT_DIM,true)) {
+            float systemBrightness=android.provider.Settings.System.getInt(getContentResolver(),
+                android.provider.Settings.System.SCREEN_BRIGHTNESS,255)/255f;
+            brightness=Math.min(DashboardSettings.nightBrightness(settings)/100f,systemBrightness);
+        }
         WindowManager.LayoutParams attrs=getWindow().getAttributes();
         if(attrs.screenBrightness!=brightness) {
             attrs.screenBrightness=brightness;

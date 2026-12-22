@@ -10,14 +10,16 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.media.AudioAttributes;
-import android.net.Uri;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
 import java.time.Instant;
 import java.time.ZoneId;
 
 final class PomodoroTimer {
     static final long FOCUS = 25 * 60_000L;
     static final long BREAK = 5 * 60_000L;
-    private static final String CHIME_CHANNEL="pomodoro-chime", SILENT_CHANNEL="pomodoro-quiet";
+    private static final String SILENT_CHANNEL="pomodoro-quiet";
+    private static MediaPlayer chime;
     private static final String DEADLINE = "deadline";
 
     static final class State {
@@ -113,21 +115,41 @@ final class PomodoroTimer {
         cancel(context);
         NotificationManager manager = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
         boolean sound=DashboardSettings.store(context).getBoolean(DashboardSettings.CHIME,true);
-        String channelId=sound?CHIME_CHANNEL:SILENT_CHANNEL;
-        NotificationChannel channel=new NotificationChannel(channelId,sound?"Pomodoro completion":"Silent Pomodoro completion",
-            sound?NotificationManager.IMPORTANCE_DEFAULT:NotificationManager.IMPORTANCE_LOW);
-        if(sound) channel.setSound(Uri.parse("android.resource://"+context.getPackageName()+"/raw/pomodoro_chime"),
-            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-        else channel.setSound(null,null);
+        if(sound) playChime(context);
+        NotificationChannel channel=new NotificationChannel(SILENT_CHANNEL,"Pomodoro completion",NotificationManager.IMPORTANCE_LOW);
+        channel.setSound(null,null);
         channel.enableVibration(false);
         manager.createNotificationChannel(channel);
         Intent open = new Intent(context, DashboardActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent launch = PendingIntent.getActivity(context, 26, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification notice = new Notification.Builder(context, channelId)
+        Notification notice = new Notification.Builder(context, SILENT_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(wasFocus ? "Focus complete" : "Break complete")
             .setContentText(wasFocus ? "Take a "+(nextDuration/TimerDial.MINUTE_MS)+"-minute break." : "Ready for another "+(nextDuration/TimerDial.MINUTE_MS)+"-minute session.")
             .setContentIntent(launch).setAutoCancel(true).build();
         manager.notify(25, notice);
+    }
+
+    private static void playChime(Context context) {
+        AudioManager audio=(AudioManager)context.getSystemService(Context.AUDIO_SERVICE);
+        if(audio.getRingerMode()!=AudioManager.RINGER_MODE_NORMAL ||
+            audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION)==0) return;
+        if(chime!=null) { chime.release(); chime=null; }
+        int resource=context.getResources().getIdentifier("pomodoro_chime","raw",context.getPackageName());
+        AudioAttributes attributes=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+        try {
+            chime=MediaPlayer.create(context.getApplicationContext(),resource,attributes,AudioManager.AUDIO_SESSION_ID_GENERATE);
+            if(chime==null) return;
+            chime.setOnCompletionListener(player->{
+                synchronized(PomodoroTimer.class) {
+                    if(chime==player) { player.release(); chime=null; }
+                }
+            });
+            chime.start();
+        } catch(RuntimeException failure) {
+            if(chime!=null) { chime.release(); chime=null; }
+            android.util.Log.w("HospetDashboard","Could not play completion chime",failure);
+        }
     }
 }
