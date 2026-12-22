@@ -1,0 +1,165 @@
+package local.dashboard;
+
+import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PointF;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+
+/** An isometric massing study with a solar trajectory and direction-dependent shadows. */
+final class SunPathDiagram {
+    private static final int GROUND=0xfff4f4f4, OUTLINE=0xff8d8d8d, GRID=0xffc6c6c6;
+    private static final int ROOF=0xffffffff, EAST_WALL=0xffc6c6c6, NORTH_WALL=0xffe0e0e0;
+    private static final int SUN=0xfff1c21b;
+    private static final float ORIGIN_X=318, ORIGIN_Y=565, SUN_RADIUS=6;
+    private static final double SIN=.5, COS=Math.sqrt(3)/2;
+    private static final Box[] BUILDINGS={
+        new Box(-3.5,-1.05,-2.3,-1.45,0,1.1),
+        new Box(-2.8,2.65,-1.45,1.35,0,1.8),
+        new Box(-.95,2.65,1.35,2.3,0,1.1),
+        new Box(.65,2.25,-1.05,.35,1.8,2.55)
+    };
+    private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final DashPathEffect dotted=new DashPathEffect(new float[]{3,5},0);
+    private final Path trajectory=new Path();
+    private final Path ground=face(-4.6,-3.25,0,4.6,-3.25,0,4.6,3.25,0,-4.6,3.25,0);
+    private LocalDate date;
+    private int sunrise, sunset;
+    private PointF[] pathPoints=new PointF[0];
+    private SkyProjection.Horizontal[] sunDirections=new SkyProjection.Horizontal[0];
+
+    private static final class Box {
+        final double e0,e1,n0,n1,bottom,top;
+        Box(double e0,double e1,double n0,double n1,double bottom,double top) {
+            this.e0=e0; this.e1=e1; this.n0=n0; this.n1=n1; this.bottom=bottom; this.top=top;
+        }
+    }
+
+    void prepare(LocalDate day,int rise,int set) {
+        if(day.equals(date) && sunrise==rise && sunset==set) return;
+        date=day; sunrise=rise; sunset=set;
+        int length=Math.max(0,set-rise+1);
+        pathPoints=new PointF[length]; sunDirections=new SkyProjection.Horizontal[length];
+        trajectory.reset();
+        ZonedDateTime midnight=day.atStartOfDay(ZoneId.of("Asia/Kolkata"));
+        for(int i=0;i<length;i++) {
+            SkyProjection.Horizontal sun=new SkyProjection.SkyTime(midnight.plusMinutes(rise+i).toInstant()).sun();
+            sunDirections[i]=sun;
+            PointF point=project(SUN_RADIUS*sun.east,SUN_RADIUS*sun.north,SUN_RADIUS*Math.max(0,sun.up));
+            pathPoints[i]=point;
+            if(i==0) trajectory.moveTo(point.x,point.y); else trajectory.lineTo(point.x,point.y);
+        }
+    }
+
+    int nearestMinute(float x,float y) {
+        int nearest=-1; float distance=Float.MAX_VALUE;
+        for(int i=0;i<pathPoints.length;i++) {
+            PointF point=pathPoints[i]; float dx=point.x-x,dy=point.y-y;
+            float squared=dx*dx+dy*dy;
+            if(squared<distance) { nearest=sunrise+i; distance=squared; }
+        }
+        return nearest;
+    }
+
+    void draw(Canvas canvas,int minute) {
+        int index=minute-sunrise;
+        boolean daylight=index>=0 && index<sunDirections.length;
+        SkyProjection.Horizontal sun=daylight?sunDirections[index]:null;
+        canvas.save(); canvas.clipRect(32,395,608,634);
+
+        paint.setStyle(Paint.Style.STROKE); paint.setColor(0xffb28600); paint.setStrokeWidth(1.8f);
+        paint.setPathEffect(dotted); canvas.drawPath(trajectory,paint); paint.setPathEffect(null);
+        surface(canvas,ground,GROUND,GRID);
+        canvas.save(); canvas.clipPath(ground);
+        for(int i=-4;i<=4;i++) line(canvas,i,-3.25,0,i,3.25,0,0xffe0e0e0,0.7f);
+        for(int i=-3;i<=3;i++) line(canvas,-4.6,i,0,4.6,i,0,0xffe0e0e0,0.7f);
+        if(sun!=null && sun.up>0.015) for(Box box:BUILDINGS) shadow(canvas,box,sun);
+        canvas.restore();
+
+        block(canvas,BUILDINGS[0]);
+        block(canvas,BUILDINGS[1]);
+        roofDetail(canvas);
+        block(canvas,BUILDINGS[2]);
+        windows(canvas);
+        block(canvas,BUILDINGS[3]);
+        for(double e=.8;e<2.2;e+=.27) line(canvas,e,-.95,2.56,e,.25,2.56,0xffc6c6c6,0.8f);
+
+        if(daylight) {
+            PointF position=pathPoints[index];
+            paint.setStyle(Paint.Style.FILL); paint.setColor(0x44f1c21b); canvas.drawCircle(position.x,position.y,17,paint);
+            paint.setColor(SUN); canvas.drawCircle(position.x,position.y,12,paint);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.2f); paint.setColor(0xfffddc69);
+            canvas.drawCircle(position.x,position.y,12,paint); paint.setStyle(Paint.Style.FILL);
+        }
+        canvas.restore();
+    }
+
+    private static PointF project(double east,double north,double height) {
+        return new PointF(ORIGIN_X+(float)(37*(-COS*east+SIN*north)),
+            ORIGIN_Y+(float)(13*(SIN*east+COS*north)-24*height));
+    }
+
+    private static Path face(double... coordinates) {
+        Path path=new Path();
+        for(int i=0;i<coordinates.length;i+=3) {
+            PointF point=project(coordinates[i],coordinates[i+1],coordinates[i+2]);
+            if(i==0) path.moveTo(point.x,point.y); else path.lineTo(point.x,point.y);
+        }
+        path.close(); return path;
+    }
+
+    private void surface(Canvas canvas,Path path,int fill,int edge) {
+        paint.setStyle(Paint.Style.FILL); paint.setColor(fill); canvas.drawPath(path,paint);
+        paint.setStyle(Paint.Style.STROKE); paint.setColor(edge); paint.setStrokeWidth(1.1f); canvas.drawPath(path,paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void line(Canvas canvas,double e0,double n0,double z0,double e1,double n1,double z1,int color,float width) {
+        PointF a=project(e0,n0,z0),b=project(e1,n1,z1);
+        paint.setColor(color); paint.setStrokeWidth(width); paint.setStyle(Paint.Style.STROKE);
+        canvas.drawLine(a.x,a.y,b.x,b.y,paint); paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void block(Canvas canvas,Box box) {
+        surface(canvas,face(box.e1,box.n0,box.bottom,box.e1,box.n1,box.bottom,
+            box.e1,box.n1,box.top,box.e1,box.n0,box.top),EAST_WALL,OUTLINE);
+        surface(canvas,face(box.e0,box.n1,box.bottom,box.e1,box.n1,box.bottom,
+            box.e1,box.n1,box.top,box.e0,box.n1,box.top),NORTH_WALL,OUTLINE);
+        surface(canvas,face(box.e0,box.n0,box.top,box.e1,box.n0,box.top,
+            box.e1,box.n1,box.top,box.e0,box.n1,box.top),ROOF,OUTLINE);
+    }
+
+    private void shadow(Canvas canvas,Box box,SkyProjection.Horizontal sun) {
+        double de=-sun.east*box.top/sun.up,dn=-sun.north*box.top/sun.up;
+        double[][] corners={{box.e0,box.n0},{box.e1,box.n0},{box.e1,box.n1},{box.e0,box.n1}};
+        paint.setColor(0xffa8a8a8); paint.setStyle(Paint.Style.FILL);
+        for(int i=0;i<4;i++) {
+            double[] a=corners[i],b=corners[(i+1)%4];
+            canvas.drawPath(face(a[0],a[1],0,b[0],b[1],0,b[0]+de,b[1]+dn,0,a[0]+de,a[1]+dn,0),paint);
+        }
+        canvas.drawPath(face(box.e0+de,box.n0+dn,0,box.e1+de,box.n0+dn,0,
+            box.e1+de,box.n1+dn,0,box.e0+de,box.n1+dn,0),paint);
+    }
+
+    private void roofDetail(Canvas canvas) {
+        surface(canvas,face(-2.55,-1.2,1.81,.28,-1.2,1.81,.28,.94,1.81,-2.55,.94,1.81),0xffe0e0e0,0xffa8a8a8);
+        for(double e=-2.25;e<.25;e+=.35) line(canvas,e,-1.2,1.82,e,.94,1.82,0xffc6c6c6,0.7f);
+        for(double n=-.8;n<.94;n+=.38) line(canvas,-2.55,n,1.82,.28,n,1.82,0xffc6c6c6,0.7f);
+    }
+
+    private void windows(Canvas canvas) {
+        for(double e=-2.45;e<-.95;e+=.52) {
+            surface(canvas,face(e,1.353,.43,e+.32,1.353,.43,e+.32,1.353,1.22,e,1.353,1.22),0xffa8a8a8,0xff8d8d8d);
+        }
+        for(double n=-1.12;n<.95;n+=.61) {
+            surface(canvas,face(2.653,n,.43,2.653,n+.37,.43,2.653,n+.37,1.25,2.653,n,1.25),0xffa8a8a8,0xff8d8d8d);
+        }
+        for(double e=-.65;e<2.2;e+=.64) {
+            surface(canvas,face(e,2.303,.3,e+.38,2.303,.3,e+.38,2.303,.78,e,2.303,.78),0xffa8a8a8,0xff8d8d8d);
+        }
+    }
+}

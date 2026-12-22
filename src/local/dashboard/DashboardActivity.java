@@ -380,11 +380,15 @@ public final class DashboardActivity extends Activity {
         private final RectF eventHit = new RectF(945, 511, 1408, 665);
         private final RectF windHit = new RectF(345, 227, 900, 345);
         private final GestureDetector timerTapDetector;
+        private final SunPathDiagram sunDiagram=new SunPathDiagram();
         private float touchStartY;
         private int pressedControl;
         private int accessibilityFocus = View.NO_ID;
         private boolean dialDragging, timerTap;
         private int previewMinutes=-1;
+        private boolean solarScrubbing;
+        private int solarPreviewMinute=-1, previousSolarPreview=-1;
+        private LocalDate solarPreviewDate;
 
         DashboardView(Context context) {
             super(context);
@@ -470,8 +474,7 @@ public final class DashboardActivity extends Activity {
                 case ALERT_CONTROL: showAlerts(); break;
                 case TIMER_CONTROL: PomodoroTimer.toggle(getContext()); break;
                 case SOLAR_CONTROL:
-                    int[] solar=solarMinutes(LocalDate.now(HOSPET));
-                    showMessage("Sun path", "Sunrise  " + hhmm(solar[0]) + "\nSunset  " + hhmm(solar[1]) + "\nHospet / IST");
+                    solarPreviewMinute=-1;
                     break;
                 case EVENT_CONTROL:
                     LocalDate today = LocalDate.now(HOSPET);
@@ -509,6 +512,19 @@ public final class DashboardActivity extends Activity {
             invalidate();
         }
 
+        private void setSolarMinute(int minute) {
+            LocalDate today=LocalDate.now(HOSPET);
+            int[] solar=solarMinutes(today);
+            solarPreviewMinute=Math.max(solar[0],Math.min(solar[1],minute));
+            solarPreviewDate=today;
+            invalidate();
+        }
+
+        private void updateSolarPreview(float x,float y) {
+            int minute=sunDiagram.nearestMinute(x,y);
+            if(minute>=0) setSolarMinute(minute);
+        }
+
         @Override public boolean onTouchEvent(MotionEvent event) {
             float s = scale();
             if (s <= 0) return false;
@@ -543,6 +559,20 @@ public final class DashboardActivity extends Activity {
                 if(event.getActionMasked()==MotionEvent.ACTION_UP || event.getActionMasked()==MotionEvent.ACTION_CANCEL) timerTap=false;
                 return true;
             }
+            if(event.getActionMasked()==MotionEvent.ACTION_DOWN && id==SOLAR_CONTROL && y>400 && y<634) {
+                solarScrubbing=true; previousSolarPreview=solarPreviewMinute;
+                updateSolarPreview(x,y); return true;
+            }
+            if(solarScrubbing) {
+                if(event.getActionMasked()==MotionEvent.ACTION_MOVE) updateSolarPreview(x,y);
+                if(event.getActionMasked()==MotionEvent.ACTION_UP || event.getActionMasked()==MotionEvent.ACTION_CANCEL) {
+                    if(event.getActionMasked()==MotionEvent.ACTION_UP) updateSolarPreview(x,y);
+                    else solarPreviewMinute=previousSolarPreview;
+                    solarScrubbing=false; invalidate();
+                    sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                }
+                return true;
+            }
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     touchStartY = event.getY(); pressedControl = id; invalidate(); return true;
@@ -565,7 +595,7 @@ public final class DashboardActivity extends Activity {
                 long seconds=(state.remaining+999)/1000;
                 return (state.running?"Pause ":"Start ")+(state.focus?"focus": "break")+String.format(Locale.ENGLISH," timer, %02d:%02d remaining",seconds/60,seconds%60);
             }
-            if (id == SOLAR_CONTROL) return "Show sunrise and sunset";
+            if (id == SOLAR_CONTROL) return solarPreviewMinute>=0?"Sun path preview at "+hhmm(solarPreviewMinute)+", tap to return to live":"Live sun path, adjust time to preview shadows";
             if (id == EVENT_CONTROL) return "Show Panchanga festival details";
             if (id == WIND_CONTROL) return "Show wind rose details";
             return id == APP_CONTROL ? "Open launcher" : "Show dashboard alerts";
@@ -611,6 +641,16 @@ public final class DashboardActivity extends Activity {
                         info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
                         info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
                     }
+                    if(id==SOLAR_CONTROL) {
+                        ZonedDateTime now=ZonedDateTime.now(HOSPET);
+                        int[] solar=solarMinutes(now.toLocalDate());
+                        int minute=solarPreviewMinute>=0?solarPreviewMinute:now.getHour()*60+now.getMinute();
+                        info.setRangeInfo(AccessibilityNodeInfo.RangeInfo.obtain(AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT,
+                            solar[0],solar[1],Math.max(solar[0],Math.min(solar[1],minute))));
+                        info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS);
+                        info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+                        info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+                    }
                     info.addAction(accessibilityFocus == id ? AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS : AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
                     RectF bounds = controlBounds(id); float s = scale();
                     Rect local = new Rect(Math.round(offsetX()+bounds.left*s),Math.round(offsetY()+bounds.top*s),Math.round(offsetX()+bounds.right*s),Math.round(offsetY()+bounds.bottom*s));
@@ -628,6 +668,14 @@ public final class DashboardActivity extends Activity {
                     if(id==TIMER_CONTROL && (action==AccessibilityNodeInfo.ACTION_SCROLL_FORWARD || action==AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
                         int minute=(int)Math.ceil(PomodoroTimer.state(getContext()).remaining/(double)TimerDial.MINUTE_MS);
                         setTimerMinutes(minute+(action==AccessibilityNodeInfo.ACTION_SCROLL_FORWARD?1:-1)); return true;
+                    }
+                    if(id==SOLAR_CONTROL && action==AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId() && arguments!=null) {
+                        setSolarMinute(Math.round(arguments.getFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE))); return true;
+                    }
+                    if(id==SOLAR_CONTROL && (action==AccessibilityNodeInfo.ACTION_SCROLL_FORWARD || action==AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+                        ZonedDateTime now=ZonedDateTime.now(HOSPET);
+                        int minute=solarPreviewMinute>=0?solarPreviewMinute:now.getHour()*60+now.getMinute();
+                        setSolarMinute(minute+(action==AccessibilityNodeInfo.ACTION_SCROLL_FORWARD?15:-15)); return true;
                     }
                     if (action == AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS || action == AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS) {
                         accessibilityFocus = action == AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS ? id : View.NO_ID;
@@ -774,28 +822,21 @@ public final class DashboardActivity extends Activity {
 
         private void solarPath(Canvas c, ZonedDateTime now) {
             int[] solar=solarMinutes(now.toLocalDate());
-            float left=32, right=601, bottom=558, height=138;
-            centered(c,"Sun path",(left+right)/2,391,21,SECONDARY,regular);
-            Path curve=new Path(); curve.moveTo(left,bottom);
-            for(int i=1;i<=40;i++) {
-                float t=i/40f;
-                curve.lineTo(left+(right-left)*t,bottom-height*(float)Math.sin(Math.PI*t));
-            }
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2); paint.setColor(INFO);
-            c.drawPath(curve,paint); paint.setStyle(Paint.Style.FILL);
-            line(c,left,bottom,right,bottom,TRACK);
-            int minute=now.getHour()*60+now.getMinute();
-            if(minute>=solar[0] && minute<=solar[1]) {
-                float t=(minute-solar[0])/(float)(solar[1]-solar[0]);
-                paint.setColor(WARNING); c.drawCircle(left+(right-left)*t,bottom-height*(float)Math.sin(Math.PI*t),5,paint);
-            }
-            icon(c,"sunrise",left,572,20,MUTED);
-            text(c,hhmm(solar[0]),left+26,589,21,WHITE,mono);
+            if(!now.toLocalDate().equals(solarPreviewDate)) solarPreviewMinute=-1;
+            int minute=solarPreviewMinute>=0?solarPreviewMinute:now.getHour()*60+now.getMinute();
+            sunDiagram.prepare(now.toLocalDate(),solar[0],solar[1]);
+            text(c,"Sun path",32,390,21,SECONDARY,regular);
+            String time=(solarPreviewMinute>=0?"Preview · ":"Live · ")+hhmm(minute);
+            paint.setTypeface(medium); paint.setTextSize(20);
+            text(c,time,601-paint.measureText(time),390,20,solarPreviewMinute>=0?WARNING:SECONDARY,medium);
+            sunDiagram.draw(c,minute);
+            icon(c,"sunrise",32,632,20,MUTED);
+            text(c,hhmm(solar[0]),58,649,21,WHITE,mono);
             String sunset=hhmm(solar[1]);
             paint.setTypeface(mono); paint.setTextSize(21);
-            float sunsetX=right-paint.measureText(sunset);
-            icon(c,"sunset",sunsetX-26,572,20,MUTED);
-            text(c,sunset,sunsetX,589,21,WHITE,mono);
+            float sunsetX=601-paint.measureText(sunset);
+            icon(c,"sunset",sunsetX-26,632,20,MUTED);
+            text(c,sunset,sunsetX,649,21,WHITE,mono);
         }
 
         private void windRose(Canvas c, ZonedDateTime now, double degrees) {

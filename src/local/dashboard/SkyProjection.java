@@ -37,15 +37,17 @@ final class SkyProjection {
             return horizontal(Math.atan2(a,b)+z,Math.asin(Math.max(-1,Math.min(1,c))),sidereal);
         }
 
-        double sunAltitude() {
+        Horizontal sun() {
             double meanLongitude=normalize(280.460+0.9856474*days);
             double anomaly=Math.toRadians(normalize(357.528+0.9856003*days));
             double longitude=Math.toRadians(meanLongitude+1.915*Math.sin(anomaly)+0.020*Math.sin(2*anomaly));
             double obliquity=Math.toRadians(23.439-0.0000004*days);
             double ra=Math.atan2(Math.cos(obliquity)*Math.sin(longitude),Math.cos(longitude));
             double dec=Math.asin(Math.sin(obliquity)*Math.sin(longitude));
-            return horizontal(ra,dec,sidereal).altitude();
+            return horizontal(ra,dec,sidereal);
         }
+
+        double sunAltitude() { return sun().altitude(); }
 
         boolean dark() { return sunAltitude()<=-12; }
     }
