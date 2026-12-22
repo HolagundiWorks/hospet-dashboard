@@ -369,11 +369,11 @@ public final class DashboardActivity extends Activity {
         private final Typeface mono = Typeface.createFromAsset(getAssets(), "IBMPlexMono-Regular.ttf");
         private final Map<String, Drawable> icons = new HashMap<>();
         private final RectF appHit = new RectF(20, 0, 197, 93);
-        private final RectF alertHit = new RectF(345, 86, 620, 188);
+        private final RectF alertHit = new RectF(345, 86, 620, 226);
         private final RectF timerHit = new RectF(643, 393, 877, 627);
         private final RectF solarHit = new RectF(32, 365, 615, 653);
         private final RectF eventHit = new RectF(945, 511, 1408, 665);
-        private final RectF windHit = new RectF(345, 189, 620, 345);
+        private final RectF windHit = new RectF(345, 227, 900, 345);
         private float touchStartY;
         private int pressedControl;
         private int accessibilityFocus = View.NO_ID;
@@ -644,8 +644,8 @@ public final class DashboardActivity extends Activity {
         }
 
         private void clockPanel(Canvas c, ZonedDateTime now) {
-            fit(c,CLOCK.format(now),28,226,108,308,WHITE,mono);
-            fit(c,now.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy",Locale.ENGLISH)).toUpperCase(Locale.ENGLISH),32,261,22,300,WHITE,medium);
+            fit(c,CLOCK.format(now),32,209,105,292,WHITE,mono);
+            fit(c,now.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy",Locale.ENGLISH)).toUpperCase(Locale.ENGLISH),32,242,22,292,WHITE,medium);
             dailySummary(c);
         }
 
@@ -666,12 +666,11 @@ public final class DashboardActivity extends Activity {
 
         private void weatherPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean recent) {
             if(recent && current.has("temperature_2m") && !current.isNull("temperature_2m")) {
-                centeredFit(c,Math.round(current.optDouble("temperature_2m"))+"°C",760,183,76,260,WHITE,semibold);
-                centeredFit(c,weatherDescription(current.optInt("weather_code",-1)),760,219,26,260,WHITE,regular);
+                fit(c,Math.round(current.optDouble("temperature_2m"))+"°C",642,163,58,258,WHITE,semibold);
+                fit(c,weatherDescription(current.optInt("weather_code",-1)),642,190,23,258,WHITE,regular);
                 String humidity=current.isNull("relative_humidity_2m")?"--":Math.round(current.optDouble("relative_humidity_2m"))+"%";
-                centeredFit(c,"Humidity "+humidity,760,259,22,260,SECONDARY,regular);
-                centeredFit(c,"Rain "+rainChance(now),760,289,22,260,SECONDARY,regular);
-            } else centeredFit(c,"Weather unavailable",760,221,25,260,MUTED,regular);
+                fit(c,"Humidity "+humidity+" · Rain "+rainChance(now),642,215,20,258,SECONDARY,regular);
+            } else fit(c,"Weather unavailable",642,163,25,258,MUTED,regular);
         }
 
         private String rainChance(ZonedDateTime now) {
@@ -708,7 +707,7 @@ public final class DashboardActivity extends Activity {
         }
 
         private void windRose(Canvas c, ZonedDateTime now, double degrees) {
-            float cx=480,cy=279,r=46;
+            float cx=817,cy=291,r=43;
             int[] frequency=new int[8];
             try {
                 JSONObject hourly=weather.getJSONObject("hourly");
@@ -745,22 +744,27 @@ public final class DashboardActivity extends Activity {
             centered(c,"N",cx,cy-r-7,14,MUTED,medium); centered(c,"S",cx,cy+r+15,14,MUTED,medium);
         }
 
-        private void aqiPanel(Canvas c, JSONObject aq, JSONObject current, ZonedDateTime now, boolean airRecent, boolean weatherRecent) {
-            text(c,"US AQI",365,108,21,SECONDARY,regular);
+        private void aqiPanel(Canvas c, JSONObject aq, boolean airRecent) {
+            text(c,"US AQI",365,109,21,SECONDARY,regular);
             if(airRecent && aq.has("us_aqi") && !aq.isNull("us_aqi")) {
                 int number=(int)Math.round(aq.optDouble("us_aqi"));
                 int color=aqiColor(number);
-                text(c,String.valueOf(number),365,151,46,color,semibold);
-                fit(c,quality(number),365,176,20,235,color,regular);
-            } else text(c,"Unavailable",365,151,25,MUTED,regular);
-            line(c,365,188,600,188,BORDER);
-            text(c,"Wind",365,211,20,SECONDARY,regular);
+                text(c,String.valueOf(number),365,163,58,color,semibold);
+                if(number>100 && number<=150) {
+                    text(c,"Unhealthy for",365,190,21,color,regular);
+                    text(c,"sensitive groups",365,215,21,color,regular);
+                } else fit(c,quality(number),365,190,21,235,color,regular);
+            } else text(c,"Unavailable",365,163,25,MUTED,regular);
+        }
+
+        private void windPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean weatherRecent) {
+            text(c,"Wind",365,268,21,SECONDARY,regular);
             if(weatherRecent && current.has("wind_direction_10m") && !current.isNull("wind_direction_10m") && !current.isNull("wind_speed_10m")) {
                 double degrees=current.optDouble("wind_direction_10m");
-                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),430,211,23,170,WHITE,medium);
+                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),365,309,32,372,WHITE,medium);
                 windRose(c,now,degrees);
             } else {
-                fit(c,"Unavailable",430,211,20,170,MUTED,regular);
+                fit(c,"Unavailable",365,309,25,372,MUTED,regular);
                 windRose(c,now,Double.NaN);
             }
         }
@@ -852,8 +856,8 @@ public final class DashboardActivity extends Activity {
 
         private void dailySummary(Canvas c) {
             int completed=PomodoroTimer.completedToday(getContext());
-            fit(c,"Daily focus · "+completed+" / 8 sessions",32,295,20,300,SECONDARY,medium);
-            for(int i=0;i<8;i++) fill(c,32+i*38,314,64+i*38,320,i<completed?INFO:LAYER);
+            fit(c,"Daily focus · "+completed+" / 8 sessions",32,282,20,292,SECONDARY,medium);
+            for(int i=0;i<8;i++) fill(c,32+i*37,302,63+i*37,308,i<completed?INFO:LAYER);
         }
 
         private void aircraftOverlay(Canvas c) {
@@ -900,9 +904,11 @@ public final class DashboardActivity extends Activity {
             moonHeader(c,lunar);
             clockPanel(c,now);
             line(c,345,86,345,345,BORDER);
-            aqiPanel(c,aq,weatherNow,now,airRecent,weatherRecent);
-            line(c,620,86,620,345,BORDER);
+            aqiPanel(c,aq,airRecent);
+            line(c,620,86,620,226,BORDER);
             weatherPanel(c,weatherNow,now,weatherRecent);
+            line(c,365,226,900,226,BORDER);
+            windPanel(c,weatherNow,now,weatherRecent);
             line(c,925,86,925,653,BORDER);
             line(c,32,355,900,355,BORDER);
             solarPath(c,now);
