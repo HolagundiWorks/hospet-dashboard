@@ -30,6 +30,7 @@ final class SunPathDiagram {
     private final Path ground=groundCircle();
     private LocalDate date;
     private int sunrise, sunset;
+    private boolean night;
     private PointF[] pathPoints=new PointF[0];
     private SkyProjection.Horizontal[] sunDirections=new SkyProjection.Horizontal[0];
 
@@ -78,16 +79,17 @@ final class SunPathDiagram {
 
     void draw(Canvas canvas,int minute) {
         int index=minute-sunrise;
-        boolean daylight=index>=0 && index<sunDirections.length;
+        boolean daylight=index>=0 && index<sunDirections.length && minute<sunset;
+        night=!daylight;
         SkyProjection.Horizontal sun=daylight?sunDirections[index]:null;
         canvas.save(); canvas.clipRect(32,395,608,634);
 
-        paint.setStyle(Paint.Style.STROKE); paint.setColor(0xffb28600); paint.setStrokeWidth(1.8f);
+        paint.setStyle(Paint.Style.STROKE); paint.setColor(night?0xff525252:0xffb28600); paint.setStrokeWidth(1.8f);
         paint.setPathEffect(dotted); canvas.drawPath(trajectory,paint); paint.setPathEffect(null);
-        surface(canvas,ground,GROUND,OUTLINE);
+        surface(canvas,ground,night?0xff21272a:GROUND,night?0xff697077:OUTLINE);
         canvas.save(); canvas.clipPath(ground);
-        line(canvas,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,0,GRID,0.9f);
-        line(canvas,0,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,GRID,0.9f);
+        line(canvas,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,0,night?0xff343a3f:GRID,0.9f);
+        line(canvas,0,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,night?0xff343a3f:GRID,0.9f);
         if(sun!=null && sun.up>0.015) for(Box box:BUILDINGS) shadow(canvas,box,sun);
         canvas.restore();
 
@@ -97,7 +99,7 @@ final class SunPathDiagram {
         block(canvas,BUILDINGS[2]);
         windows(canvas);
         block(canvas,BUILDINGS[3]);
-        for(double e=.8;e<2.2;e+=.27) line(canvas,e,-.95,2.56,e,.25,2.56,0xffc6c6c6,0.8f);
+        for(double e=.8;e<2.2;e+=.27) line(canvas,e,-.95,2.56,e,.25,2.56,night?0xff697077:0xffc6c6c6,0.8f);
         cardinal(canvas,"N",0,1);
         cardinal(canvas,"E",1,0);
         cardinal(canvas,"S",0,-1);
@@ -156,12 +158,13 @@ final class SunPathDiagram {
     }
 
     private void block(Canvas canvas,Box box) {
+        int outline=night?0xff697077:OUTLINE;
         surface(canvas,face(box.e1,box.n0,box.bottom,box.e1,box.n1,box.bottom,
-            box.e1,box.n1,box.top,box.e1,box.n0,box.top),EAST_WALL,OUTLINE);
+            box.e1,box.n1,box.top,box.e1,box.n0,box.top),night?0xff21272a:EAST_WALL,outline);
         surface(canvas,face(box.e0,box.n1,box.bottom,box.e1,box.n1,box.bottom,
-            box.e1,box.n1,box.top,box.e0,box.n1,box.top),NORTH_WALL,OUTLINE);
+            box.e1,box.n1,box.top,box.e0,box.n1,box.top),night?0xff343a3f:NORTH_WALL,outline);
         surface(canvas,face(box.e0,box.n0,box.top,box.e1,box.n0,box.top,
-            box.e1,box.n1,box.top,box.e0,box.n1,box.top),ROOF,OUTLINE);
+            box.e1,box.n1,box.top,box.e0,box.n1,box.top),night?0xff4d5358:ROOF,outline);
     }
 
     private void shadow(Canvas canvas,Box box,SkyProjection.Horizontal sun) {
@@ -177,20 +180,32 @@ final class SunPathDiagram {
     }
 
     private void roofDetail(Canvas canvas) {
-        surface(canvas,face(-2.55,-1.2,1.81,.28,-1.2,1.81,.28,.94,1.81,-2.55,.94,1.81),0xffe0e0e0,0xffa8a8a8);
-        for(double e=-2.25;e<.25;e+=.35) line(canvas,e,-1.2,1.82,e,.94,1.82,0xffc6c6c6,0.7f);
-        for(double n=-.8;n<.94;n+=.38) line(canvas,-2.55,n,1.82,.28,n,1.82,0xffc6c6c6,0.7f);
+        int grid=night?0xff697077:0xffc6c6c6;
+        surface(canvas,face(-2.55,-1.2,1.81,.28,-1.2,1.81,.28,.94,1.81,-2.55,.94,1.81),night?0xff343a3f:0xffe0e0e0,night?0xff697077:0xffa8a8a8);
+        for(double e=-2.25;e<.25;e+=.35) line(canvas,e,-1.2,1.82,e,.94,1.82,grid,0.7f);
+        for(double n=-.8;n<.94;n+=.38) line(canvas,-2.55,n,1.82,.28,n,1.82,grid,0.7f);
     }
 
     private void windows(Canvas canvas) {
         for(double e=-2.45;e<-.95;e+=.52) {
-            surface(canvas,face(e,1.353,.43,e+.32,1.353,.43,e+.32,1.353,1.22,e,1.353,1.22),0xffa8a8a8,0xff8d8d8d);
+            window(canvas,face(e,1.353,.43,e+.32,1.353,.43,e+.32,1.353,1.22,e,1.353,1.22));
         }
         for(double n=-1.12;n<.95;n+=.61) {
-            surface(canvas,face(2.653,n,.43,2.653,n+.37,.43,2.653,n+.37,1.25,2.653,n,1.25),0xffa8a8a8,0xff8d8d8d);
+            window(canvas,face(2.653,n,.43,2.653,n+.37,.43,2.653,n+.37,1.25,2.653,n,1.25));
         }
         for(double e=-.65;e<2.2;e+=.64) {
-            surface(canvas,face(e,2.303,.3,e+.38,2.303,.3,e+.38,2.303,.78,e,2.303,.78),0xffa8a8a8,0xff8d8d8d);
+            window(canvas,face(e,2.303,.3,e+.38,2.303,.3,e+.38,2.303,.78,e,2.303,.78));
         }
+    }
+
+    private void window(Canvas canvas,Path pane) {
+        if(night) {
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(10); paint.setColor(0x20f1c21b); canvas.drawPath(pane,paint);
+            paint.setStrokeWidth(6); paint.setColor(0x36f1c21b); canvas.drawPath(pane,paint);
+            paint.setStrokeWidth(3); paint.setColor(0x66fddc69); canvas.drawPath(pane,paint);
+            paint.setStrokeJoin(Paint.Join.MITER);
+        }
+        surface(canvas,pane,night?0xfffddc69:0xffa8a8a8,night?0xfffcf4d6:0xff8d8d8d);
     }
 }

@@ -33,6 +33,7 @@ final class LauncherPanel extends FrameLayout {
     private final Activity activity;
     private final PackageManager packages;
     private final LinearLayout rail;
+    private final View sectionDivider;
     private final LinearLayout railApps;
     private final Typeface font;
     private final ColorMatrixColorFilter monochrome;
@@ -62,7 +63,7 @@ final class LauncherPanel extends FrameLayout {
 
         FrameLayout railArea = new FrameLayout(activity);
         railArea.setBackgroundColor(BLACK);
-        View sectionDivider = new View(activity);
+        sectionDivider = new View(activity);
         sectionDivider.setBackgroundColor(BORDER);
         FrameLayout.LayoutParams sectionParams = new FrameLayout.LayoutParams(dp(1), LayoutParams.MATCH_PARENT, Gravity.LEFT);
         sectionParams.setMargins(0, dp(50), 0, dp(29));
@@ -91,7 +92,20 @@ final class LauncherPanel extends FrameLayout {
         railArea.addView(rail, railParams);
         layout.addView(railArea, new LinearLayout.LayoutParams(dp(54), LayoutParams.MATCH_PARENT));
         addView(layout, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        applyTheme();
         refreshApps();
+    }
+
+    void applyTheme() {
+        boolean glass=DashboardSettings.store(activity).getBoolean(DashboardSettings.GLASS_THEME,true);
+        sectionDivider.setVisibility(glass?View.GONE:View.VISIBLE);
+        if(glass) {
+            GradientDrawable card=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff21272a,0xff161616});
+            card.setCornerRadius(dp(4));
+            card.setStroke(1,0xff4d5358);
+            rail.setBackground(card);
+        } else rail.setBackground(null);
     }
 
     private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }

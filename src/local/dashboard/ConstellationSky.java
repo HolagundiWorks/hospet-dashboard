@@ -89,15 +89,28 @@ final class ConstellationSky {
     }
 
     boolean draw(Canvas canvas, Instant instant, float width, float height) {
+        return draw(canvas,instant,width,height,false);
+    }
+
+    boolean draw(Canvas canvas, Instant instant, float width, float height,boolean highlighted) {
         if(frameMinute!=instant.getEpochSecond()/60) project(instant,width,height);
         if(!dark) return false;
         // Apply opacity once to the entire background so intersecting lines and stars stay faint.
-        canvas.saveLayerAlpha(0,0,width,height,SKY_OPACITY);
+        canvas.saveLayerAlpha(0,0,width,height,highlighted?160:SKY_OPACITY);
         canvas.clipRect(0,0,width,height);
+        paint.setColor(highlighted?0xff78a9ff:STAR_COLOR);
+        paint.setStrokeWidth(highlighted?1.7f:1.2f);
         for(int[] edge:segments) if(visible[edge[0]] && visible[edge[1]]) {
             canvas.drawLine(x[edge[0]],y[edge[0]],x[edge[1]],y[edge[1]],paint);
         }
-        for(int i=0;i<stars.size();i++) if(visible[i]) canvas.drawCircle(x[i],y[i],2.1f,paint);
+        for(int i=0;i<stars.size();i++) if(visible[i]) {
+            if(highlighted) {
+                paint.setColor(0x4078a9ff);
+                canvas.drawCircle(x[i],y[i],5.4f,paint);
+                paint.setColor(0xffd0e2ff);
+            }
+            canvas.drawCircle(x[i],y[i],highlighted?2.5f:2.1f,paint);
+        }
         canvas.restore();
         return true;
     }

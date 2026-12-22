@@ -235,6 +235,11 @@ public final class DashboardActivity extends Activity {
         android.widget.LinearLayout panel=new android.widget.LinearLayout(this);
         panel.setOrientation(android.widget.LinearLayout.VERTICAL);
         panel.setPadding(dp(24),dp(8),dp(24),dp(8));
+        addToggle(panel,"Night sky glass theme",DashboardSettings.GLASS_THEME,()->{
+            launcherPanel.applyTheme();
+            dashboard.glass.invalidateSky();
+            dashboard.invalidate();
+        });
         addToggle(panel,"Automatic night dim",DashboardSettings.NIGHT_DIM,()->updateBrightness(true));
         android.widget.TextView brightness=new android.widget.TextView(this);
         brightness.setTextColor(0xffc1c7cd);
@@ -480,6 +485,8 @@ public final class DashboardActivity extends Activity {
         private final Paint skyMask = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Rect textBounds = new Rect();
         private boolean skyVisible;
+        private boolean glassTheme;
+        private final GlassDashboardTheme glass=new GlassDashboardTheme();
         private final Paint moonPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Typeface regular = plex(400);
         private final Typeface medium = plex(500);
@@ -873,20 +880,30 @@ public final class DashboardActivity extends Activity {
 
 
         private void header(Canvas c) {
-            text(c,"HOSPET / IST",32,39,23,WHITE,semibold);
+            float baseline=glassTheme?46:39;
+            text(c,"HOSPET / IST",32,baseline,23,WHITE,semibold);
             String level=battery<0?"--":battery+"%";
             paint.setTypeface(medium); paint.setTextSize(23);
-            text(c,level,1240-paint.measureText(level),39,23,batteryColor(),medium);
-            line(c,32,64,1260,64,BORDER);
+            text(c,level,(glassTheme?896:1240)-paint.measureText(level),baseline,23,batteryColor(),medium);
+            if(!glassTheme) line(c,32,64,1260,64,BORDER);
         }
 
         private void moonHeader(Canvas c, MoonDisplay.Snapshot lunar) {
-            float size=129, right=1408, top=64-size*.30f;
+            float size=glassTheme?120:129, right=1408, top=glassTheme?20:64-size*.30f;
             clearSky(c,right-size,top,right,top+size);
-            if(lunar.image!=null) c.drawBitmap(lunar.image,null,new RectF(right-size,top,right,top+size),moonPaint);
+            if(lunar.image!=null) {
+                c.save();
+                if(glassTheme) {
+                    Path disk=new Path();
+                    disk.addCircle(right-size/2,top+size/2,size*.485f,Path.Direction.CW);
+                    c.clipPath(disk);
+                }
+                c.drawBitmap(lunar.image,null,new RectF(right-size,top,right,top+size),moonPaint);
+                c.restore();
+            }
             else icon(c,"moon",right-size+22,top+22,size-44,MUTED);
-            fit(c,lunar.phase,950,100,26,305,WHITE,semibold);
-            fit(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",950,129,21,305,SECONDARY,regular);
+            fit(c,lunar.phase,950,glassTheme?65:100,26,305,WHITE,semibold);
+            fit(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",950,glassTheme?95:129,21,305,SECONDARY,regular);
         }
 
         private void clockPanel(Canvas c, ZonedDateTime now) {
@@ -903,7 +920,7 @@ public final class DashboardActivity extends Activity {
                 c.drawCircle(cx,cy,radius+13,skyMask);
             }
             long remaining=previewMinutes>=0?previewMinutes*TimerDial.MINUTE_MS:state.remaining;
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(6); paint.setColor(LAYER);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(6); paint.setColor(glassTheme?TRACK:LAYER);
             c.drawCircle(cx,cy,radius,paint);
             float sweep=TimerDial.sweepDegrees(remaining);
             paint.setColor(state.focus?INFO:SUCCESS);
@@ -973,7 +990,7 @@ public final class DashboardActivity extends Activity {
         }
 
         private void windRose(Canvas c, ZonedDateTime now, double degrees) {
-            float cx=817,cy=291,r=43;
+            float cx=glassTheme?835:817,cy=glassTheme?288:291,r=glassTheme?36:43;
             clearSky(c,cx-r-23,cy-r-15,cx+r+23,cy+r+17);
             int[] frequency=new int[8];
             try {
@@ -1029,10 +1046,10 @@ public final class DashboardActivity extends Activity {
             text(c,"Wind",365,268,21,SECONDARY,regular);
             if(weatherRecent && current.has("wind_direction_10m") && !current.isNull("wind_direction_10m") && !current.isNull("wind_speed_10m")) {
                 double degrees=current.optDouble("wind_direction_10m");
-                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),365,309,29,184,WHITE,medium);
+                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),365,309,29,glassTheme?170:184,WHITE,medium);
                 windRose(c,now,degrees);
             } else {
-                fit(c,"Unavailable",365,309,25,184,MUTED,regular);
+                fit(c,"Unavailable",365,309,25,glassTheme?170:184,MUTED,regular);
                 windRose(c,now,Double.NaN);
             }
         }
@@ -1089,8 +1106,8 @@ public final class DashboardActivity extends Activity {
                 String yoga=clean(yogakarana[0].replace(" Yoge",""));
                 String karana=yogakarana.length>1?clean(yogakarana[1].replace(" Karana","")):"—";
                 String rutu=clean(season[0].replaceAll("(?i)\\s*Rutu",""));
-                panchangaField(c,181,"Samvatsara",year,WHITE);
-                panchangaField(c,211,"Masa",masa,WHITE);
+                panchangaField(c,glassTheme?189:181,"Samvatsara",year,WHITE);
+                panchangaField(c,glassTheme?215:211,"Masa",masa,WHITE);
                 panchangaField(c,241,"Aayana",ayana,WHITE);
                 line(c,950,254,1408,254,BORDER);
                 fit(c,tithi,950,294,38,458,WHITE,semibold);
@@ -1106,7 +1123,7 @@ public final class DashboardActivity extends Activity {
                 panchangaField(c,425,"Yoga",yoga,WHITE);
                 panchangaField(c,457,"Karana",karana,WHITE);
             } else {
-                fit(c,"Today's Panchānga unavailable",950,181,32,458,WHITE,medium);
+                fit(c,"Today's Panchānga unavailable",950,glassTheme?200:181,32,458,WHITE,medium);
             }
             line(c,950,475,1408,475,BORDER);
             panchangaField(c,504,"Rahu Kala",rahuKala(today),WARNING);
@@ -1136,12 +1153,13 @@ public final class DashboardActivity extends Activity {
                     samples[(int)hour]=value; low=Math.min(low,value); high=Math.max(high,value);
                 }
                 if(!Double.isFinite(low)||!Double.isFinite(high)) return;
-                clearSky(c,555,280,740,322);
-                text(c,"Next 24h · °C",555,259,17,SECONDARY,regular);
+                float chartLeft=glassTheme?570:555, chartWidth=glassTheme?171:185;
+                clearSky(c,chartLeft,280,chartLeft+chartWidth,322);
+                text(c,"Next 24h · °C",chartLeft,259,17,SECONDARY,regular);
                 Path trend=new Path(); boolean joined=false;
                 for(int i=0;i<samples.length;i++) {
                     if(!Double.isFinite(samples[i])) { joined=false; continue; }
-                    float x=555+185*i/24f, y=322-(float)((samples[i]-low)/Math.max(1,high-low))*42;
+                    float x=chartLeft+chartWidth*i/24f, y=322-(float)((samples[i]-low)/Math.max(1,high-low))*42;
                     if(joined) trend.lineTo(x,y); else trend.moveTo(x,y);
                     joined=true;
                 }
@@ -1162,7 +1180,7 @@ public final class DashboardActivity extends Activity {
             int completed=PomodoroTimer.completedToday(getContext());
             fit(c,"Daily focus · "+completed+" / 8 sessions",32,282,20,292,SECONDARY,medium);
             clearSky(c,32,302,322,308);
-            for(int i=0;i<8;i++) fill(c,32+i*37,302,63+i*37,308,i<completed?INFO:LAYER);
+            for(int i=0;i<8;i++) fill(c,32+i*37,302,63+i*37,308,i<completed?INFO:glassTheme?TRACK:LAYER);
         }
 
         private void aircraftOverlay(Canvas c) {
@@ -1195,7 +1213,7 @@ public final class DashboardActivity extends Activity {
                     centered(c,flight.details,labelX+width/2,labelY+18,14,SECONDARY,regular);
                 }
             }
-            if(visible) centered(c,"ADS-B · adsb.lol",720,39,16,MUTED,regular);
+            if(visible) centered(c,"ADS-B · adsb.lol",glassTheme?480:720,glassTheme?46:39,16,MUTED,regular);
             if(animated && isShown() && ((android.os.PowerManager)getSystemService(POWER_SERVICE)).isInteractive()) postInvalidateDelayed(40);
         }
 
@@ -1207,20 +1225,25 @@ public final class DashboardActivity extends Activity {
             boolean weatherRecent=recent(weatherNow,now,120), airRecent=recent(aq,now,180);
             MoonDisplay.Snapshot lunar=moon.snapshot(now.toInstant());
             PomodoroTimer.State state=PomodoroTimer.state(getContext());
-            skyVisible=settings.getBoolean(DashboardSettings.SKY,true) && sky.draw(c,now.toInstant(),WIDTH,HEIGHT);
+            glassTheme=settings.getBoolean(DashboardSettings.GLASS_THEME,true);
+            boolean constellations=settings.getBoolean(DashboardSettings.SKY,true);
+            skyVisible=!glassTheme && constellations && sky.draw(c,now.toInstant(),WIDTH,HEIGHT);
+            if(glassTheme) glass.draw(c,sky,now.toInstant(),constellations);
             header(c);
             moonHeader(c,lunar);
             clockPanel(c,now);
-            line(c,345,86,345,345,BORDER);
+            if(!glassTheme) line(c,345,86,345,345,BORDER);
             aqiPanel(c,aq,airRecent);
-            line(c,620,86,620,226,BORDER);
+            if(!glassTheme) line(c,620,86,620,226,BORDER);
             weatherPanel(c,weatherNow,now,weatherRecent);
-            line(c,365,226,900,226,BORDER);
+            if(!glassTheme) line(c,365,226,900,226,BORDER);
             windPanel(c,weatherNow,now,weatherRecent);
-            line(c,925,86,925,653,BORDER);
-            line(c,32,355,900,355,BORDER);
+            if(!glassTheme) {
+                line(c,925,86,925,653,BORDER);
+                line(c,32,355,900,355,BORDER);
+            }
             solarPath(c,now);
-            line(c,620,365,620,653,BORDER);
+            if(!glassTheme) line(c,620,365,620,653,BORDER);
             focusPanel(c,state);
             panchangaPanel(c,now);
             aircraftOverlay(c);
