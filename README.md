@@ -30,7 +30,7 @@ Install the APK using Android Debug Bridge:
 adb install -r Hospet-Dashboard.apk
 ```
 
-Select **Hospet Dashboard** as the default Home app in Android settings. The clock, circular Pomodoro timer and weather have separate sections, and the Moon image and phase sit above the Panchānga column. Tap anywhere inside the focus circle to start or pause the timer, or long-press the circle to reset it. Tap the app-grid icon to open the drawer or the solar diagram and wind rose for their details.
+Select **Hospet Dashboard** as the default Home app in Android settings. The clock, circular Pomodoro timer and weather have separate sections, and the Moon image and phase sit above the Panchānga column. Drag the outer focus ring clockwise to set a duration between zero and sixty minutes. Tap the time to start or pause, and double-tap it to reset to the selected duration. Changing the ring pauses the timer and prepares the selected duration. Tap the app-grid icon to open the drawer or the solar diagram and wind rose for their details.
 
 ## Data and assets
 
@@ -41,9 +41,9 @@ Select **Hospet Dashboard** as the default Home app in Android settings. The clo
 - [adsb.lol](https://www.adsb.lol/docs/open-data/api) supplies reported aircraft positions under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) data license. Coverage varies by receiver availability. The dashboard is intended for ambient viewing.
 - [IBM Carbon Design System](https://carbondesignsystem.com/) icons and font assets retain their accompanying licenses in `assets/`.
 
-## Projection checks
+## Calculation checks
 
-The included Java checks verify cardinal flight bearings, speed extrapolation, geographic offset, expiration, and the local sky's day/night visibility and Orion projection. They need no network connection or Android runtime:
+The included Java checks verify cardinal flight bearings, speed extrapolation, geographic offset, expiration, the local sky's day/night visibility and Orion projection, and the timer dial's full range and seam. They need no network connection or Android runtime:
 
 ```powershell
 $jdk = (Get-ChildItem tools/jdk -Directory | Select-Object -First 1).FullName
@@ -52,4 +52,6 @@ New-Item -ItemType Directory -Force out/flight-test | Out-Null
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.FlightMotionTest
 & "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/SkyProjection.java tests/SkyProjectionTest.java
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.SkyProjectionTest
+& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/TimerDial.java tests/TimerDialTest.java
+& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.TimerDialTest
 ```

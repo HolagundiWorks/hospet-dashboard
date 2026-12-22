@@ -30,14 +30,20 @@ final class PomodoroTimer {
         return context.getSharedPreferences("pomodoro-timer", Context.MODE_PRIVATE);
     }
 
+    private static String durationKey(boolean focus) { return focus?"focus-duration":"break-duration"; }
+
+    private static long duration(SharedPreferences data, boolean focus) {
+        return Math.max(0,Math.min(TimerDial.MAX_DURATION,data.getLong(durationKey(focus),focus?FOCUS:BREAK)));
+    }
+
     static synchronized State state(Context context) {
         SharedPreferences data = store(context);
         long end = data.getLong(DEADLINE, 0);
         if (end > 0 && end <= System.currentTimeMillis()) complete(context, end);
         boolean focus = data.getBoolean("focus", true);
         end = data.getLong(DEADLINE, 0);
-        long remaining = end > 0 ? end-System.currentTimeMillis() : data.getLong("remaining", focus ? FOCUS : BREAK);
-        return new State(focus, end > 0, Math.max(0, remaining));
+        long remaining = end > 0 ? end-System.currentTimeMillis() : data.getLong("remaining", duration(data,focus));
+        return new State(focus, end > 0, Math.max(0,Math.min(TimerDial.MAX_DURATION,remaining)));
     }
 
     static synchronized void toggle(Context context) {
@@ -46,7 +52,7 @@ final class PomodoroTimer {
         if (state.running) {
             edit.putLong(DEADLINE, 0).putLong("remaining", state.remaining).apply();
             cancel(context);
-        } else {
+        } else if (state.remaining>0) {
             long end = System.currentTimeMillis()+state.remaining;
             edit.putLong(DEADLINE, end).apply();
             AlarmManager alarms = (AlarmManager)context.getSystemService(Context.ALARM_SERVICE);
@@ -62,7 +68,16 @@ final class PomodoroTimer {
     }
 
     static synchronized void reset(Context context) {
-        store(context).edit().putBoolean("focus", true).putLong(DEADLINE, 0).putLong("remaining", FOCUS).apply();
+        State state=state(context);
+        SharedPreferences data=store(context);
+        data.edit().putLong(DEADLINE,0).putLong("remaining",duration(data,state.focus)).apply();
+        cancel(context);
+    }
+
+    static synchronized void setDuration(Context context, int minutes) {
+        State state=state(context);
+        long selected=TimerDial.clampMinutes(minutes)*TimerDial.MINUTE_MS;
+        store(context).edit().putLong(durationKey(state.focus),selected).putLong(DEADLINE,0).putLong("remaining",selected).apply();
         cancel(context);
     }
 
@@ -86,7 +101,8 @@ final class PomodoroTimer {
         SharedPreferences data = store(context);
         if (end == 0 || data.getLong(DEADLINE, 0) != end || end > System.currentTimeMillis()) return;
         boolean wasFocus = data.getBoolean("focus", true);
-        SharedPreferences.Editor edit = data.edit().putBoolean("focus", !wasFocus).putLong(DEADLINE, 0).putLong("remaining", wasFocus ? BREAK : FOCUS);
+        long nextDuration=duration(data,!wasFocus);
+        SharedPreferences.Editor edit = data.edit().putBoolean("focus", !wasFocus).putLong(DEADLINE, 0).putLong("remaining", nextDuration);
         if (wasFocus) {
             String key = "sessions-" + Instant.ofEpochMilli(end).atZone(ZoneId.of("Asia/Kolkata")).toLocalDate();
             edit.putInt(key, data.getInt(key, 0) + 1);
@@ -100,7 +116,7 @@ final class PomodoroTimer {
         Notification notice = new Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(wasFocus ? "Focus complete" : "Break complete")
-            .setContentText(wasFocus ? "Take a 5-minute break." : "Ready for another 25-minute session.")
+            .setContentText(wasFocus ? "Take a "+(nextDuration/TimerDial.MINUTE_MS)+"-minute break." : "Ready for another "+(nextDuration/TimerDial.MINUTE_MS)+"-minute session.")
             .setContentIntent(launch).setAutoCancel(true).build();
         manager.notify(25, notice);
     }
