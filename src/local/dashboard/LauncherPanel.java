@@ -38,17 +38,20 @@ final class LauncherPanel extends FrameLayout {
     private final View dashboard;
     private final PersonalDashboardView personal;
     private final ImageView pageButton;
+    private final View calculator;
+    private final ImageView calculatorButton;
     private final Typeface font;
     private final ColorMatrixColorFilter monochrome;
     private final List<ResolveInfo> apps = new ArrayList<>();
     private FrameLayout drawer;
     private LinearLayout drawerApps;
 
-    LauncherPanel(Activity activity, View dashboard, PersonalDashboardView personal, Runnable dashboardSettings) {
+    LauncherPanel(Activity activity, View dashboard, PersonalDashboardView personal, View calculator, Runnable dashboardSettings) {
         super(activity);
         this.activity = activity;
         this.dashboard=dashboard;
         this.personal=personal;
+        this.calculator=calculator;
         packages = activity.getPackageManager();
         font = new Typeface.Builder(activity.getAssets(), "IBMPlexSans.ttf")
             .setFontVariationSettings("'wght' 500").build();
@@ -68,6 +71,8 @@ final class LauncherPanel extends FrameLayout {
         screens.addView(dashboard,new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
         screens.addView(personal,new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
         personal.setVisibility(View.GONE);
+        screens.addView(calculator,new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
+        calculator.setVisibility(View.GONE);
         layout.addView(screens, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
 
         FrameLayout railArea = new FrameLayout(activity);
@@ -83,6 +88,10 @@ final class LauncherPanel extends FrameLayout {
         pageButton.setContentDescription("Personal dashboard");
         pageButton.setOnClickListener(view->showPersonal(personal.getVisibility()!=View.VISIBLE));
         rail.addView(pageButton,new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,dp(42)));
+        calculatorButton=railIcon("carbon_calculator");
+        calculatorButton.setContentDescription("Archi Calc");
+        calculatorButton.setOnClickListener(view->showCalculator(calculator.getVisibility()!=View.VISIBLE));
+        rail.addView(calculatorButton,new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,dp(42)));
         ImageView all = railIcon("carbon_application");
         all.setContentDescription("All apps");
         all.setOnClickListener(view -> openDrawer());
@@ -111,7 +120,17 @@ final class LauncherPanel extends FrameLayout {
 
     boolean isPersonalVisible() { return personal.getVisibility()==View.VISIBLE; }
 
+    void showCalculator(boolean show) {
+        showPersonal(false);
+        if(!show) return;
+        dashboard.setVisibility(View.GONE);
+        calculator.setVisibility(View.VISIBLE);
+        calculatorButton.setColorFilter(0xff33b1ff);
+    }
+
     void showPersonal(boolean show) {
+        calculator.setVisibility(View.GONE);
+        calculatorButton.setColorFilter(WHITE);
         dashboard.setVisibility(show?View.GONE:View.VISIBLE);
         personal.setVisibility(show?View.VISIBLE:View.GONE);
         int icon=getResources().getIdentifier(show?"carbon_home":"carbon_calendar","drawable",activity.getPackageName());

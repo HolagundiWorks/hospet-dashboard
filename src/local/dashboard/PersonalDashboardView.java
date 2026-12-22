@@ -45,7 +45,7 @@ final class PersonalDashboardView extends LinearLayout {
     private final Activity activity;
     private final PersonalData data;
     private final Typeface regular,medium,semibold;
-    private final TextView headerTime,prompt,agendaCountdown,wellnessNext,solarSummary,bearingSummary,dimensionSummary;
+    private final TextView briefing,headerTime,prompt,agendaCountdown,wellnessNext,solarSummary,bearingSummary,dimensionSummary;
     private final LinearLayout agendaBody,prioritiesBody,wellnessBody,notesBody,habitsBody;
     private PersonalData.Entry nextAppointment;
     private LocalDate renderedDay;
@@ -68,6 +68,11 @@ final class PersonalDashboardView extends LinearLayout {
         headerTime=label("",14,SECONDARY,medium); headerTime.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
         header.addView(headerTime,new LayoutParams(dp(185),-1));
         addView(header,new LayoutParams(-1,dp(34)));
+        addView(rule(false),new LayoutParams(-1,dp(1)));
+
+        briefing=label("",13,SECONDARY,regular); briefing.setSingleLine(true); briefing.setEllipsize(TextUtils.TruncateAt.END);
+        briefing.setPadding(dp(13),0,dp(13),0);
+        addView(briefing,new LayoutParams(-1,dp(26)));
         addView(rule(false),new LayoutParams(-1,dp(1)));
 
         LinearLayout top=row(), bottom=row();
@@ -146,6 +151,17 @@ final class PersonalDashboardView extends LinearLayout {
         dimensionSummary.setText(data.conversion().isEmpty()?"mm · cm · m · in · ft":data.conversion());
         bearingSummary.setText(String.format(Locale.ENGLISH,"%03d° %s · manual",data.bearing(),direction(data.bearing())));
         solarSummary.setText(solarText(now));
+        briefing.setText(briefingText(now));
+    }
+    private String briefingText(ZonedDateTime now) {
+        LocalDate day=now.toLocalDate(); int priorities=0,habits=0;
+        for(int i=0;i<3;i++) {
+            if(!data.priority(day,i).isEmpty() && !data.priorityDone(day,i)) priorities++;
+            if(!data.habitDone(day,i)) habits++;
+        }
+        String appointment=nextAppointment==null?null:nextAppointment.text+" · "+EVENT.format(Instant.ofEpochMilli(nextAppointment.time).atZone(PersonalData.HOSPET));
+        return Briefing.compose(now.getHour(),appointment,priorities,habits,
+            HydrationReminder.glassesToday(activity),DashboardSettings.hydrationGoal(DashboardSettings.store(activity)));
     }
     private void renderAgenda() {
         agendaBody.removeAllViews(); nextAppointment=null;
@@ -177,7 +193,7 @@ final class PersonalDashboardView extends LinearLayout {
         for(int i=0;i<3;i++) {
             final int index=i; String value=data.priority(day,i); boolean done=data.priorityDone(day,i);
             LinearLayout entry=row();
-            CheckBox box=check(done,!value.isEmpty(),()->{data.priorityDone(day,index,!data.priorityDone(day,index));renderPriorities();});
+            CheckBox box=check(done,!value.isEmpty(),()->{data.priorityDone(day,index,!data.priorityDone(day,index));renderPriorities();updateClock();});
             box.setContentDescription("Complete priority "+(i+1)); entry.addView(box,new LayoutParams(dp(32),dp(37)));
             TextView title=label(value.isEmpty()?"Add priority "+(i+1):value,15,value.isEmpty()||done?MUTED:WHITE,medium);
             title.setMaxLines(2); title.setEllipsize(TextUtils.TruncateAt.END); title.setOnClickListener(v->editPriorities());
@@ -191,13 +207,13 @@ final class PersonalDashboardView extends LinearLayout {
             LinearLayout entry=row(),text=column();
             text.addView(label(WellnessSchedule.LABELS[i],14,WHITE,medium));
             text.addView(label(WellnessSchedule.ROUTINES[i],11,MUTED,regular));
-            entry.addView(text,new LayoutParams(0,dp(37),1));
+            entry.addView(text,new LayoutParams(0,dp(33),1));
             Switch toggle=new Switch(activity); toggle.setChecked(WellnessReminder.enabled(activity,i));
             toggle.setContentDescription("Enable "+WellnessSchedule.LABELS[i]+" reminders");
             toggle.setThumbTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{BLUE,MUTED}));
             toggle.setTrackTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{0xff0f62fe,BORDER}));
             toggle.setOnCheckedChangeListener((button,checked)->{WellnessReminder.setEnabled(activity,kind,checked);updateClock();});
-            entry.addView(toggle,new LayoutParams(-2,dp(37))); wellnessBody.addView(entry);
+            entry.addView(toggle,new LayoutParams(-2,dp(33))); wellnessBody.addView(entry);
         }
         wellnessBody.addView(wellnessNext,new LayoutParams(-1,dp(25)));
     }
@@ -214,7 +230,7 @@ final class PersonalDashboardView extends LinearLayout {
         habitsBody.removeAllViews(); LocalDate day=renderedDay;
         for(int i=0;i<3;i++) {
             final int index=i; LinearLayout entry=row();
-            CheckBox box=check(data.habitDone(day,i),true,()->{data.habitDone(day,index,!data.habitDone(day,index));renderHabits();});
+            CheckBox box=check(data.habitDone(day,i),true,()->{data.habitDone(day,index,!data.habitDone(day,index));renderHabits();updateClock();});
             box.setContentDescription("Complete "+data.habit(i)); entry.addView(box,new LayoutParams(dp(32),dp(37)));
             TextView title=label(data.habit(i),15,WHITE,medium); title.setSingleLine(true); title.setEllipsize(TextUtils.TruncateAt.END);
             title.setOnClickListener(v->editHabits()); entry.addView(title,new LayoutParams(0,dp(37),1));

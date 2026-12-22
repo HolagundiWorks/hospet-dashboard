@@ -139,7 +139,7 @@ public final class DashboardActivity extends Activity {
         dashboard = new DashboardView(this);
         personalDashboard=new PersonalDashboardView(this);
         flights = new FlightTracker(this, dashboard::invalidate);
-        launcherPanel = new LauncherPanel(this,dashboard,personalDashboard,this::showDashboardSettings);
+        launcherPanel = new LauncherPanel(this,dashboard,personalDashboard,new CalculatorView(this),this::showDashboardSettings);
         setContentView(launcherPanel);
         immersive();
     }

@@ -10,6 +10,10 @@ After nautical twilight, the night-sky glass theme highlights the local constell
 
 Aircraft reported near Hospet appear as moving aircraft icons on the dashboard. The projection is north-up, with equal scale for east and north. Aircraft positions are refreshed using ADS-B data, then animated from the reported ground speed and track until the observation expires. Empty or unavailable coverage leaves the dashboard clear. The keyless flight feed is polled every four minutes when idle and every 30 seconds when recent aircraft are found, with a daily request limit and rate-limit backoff.
 
+## Archi Calc and briefing
+
+The calculator icon on the rail opens Archi Calc, a landscape architect's calculator with feet (′) and inches (″) keys. Use × between dimensions for area or volume. Bare numbers are metres. The rules are ported from [Archi-Calc](https://github.com/HolagundiWorks/Archi-Calc) (Apache-2.0), except that the minus key always subtracts. The personal screen opens with a one-line briefing: greeting, next appointment, open priorities, remaining habits and water.
+
 ## Build on Windows
 
 The project builds directly with the Android SDK and Java 17. Place a JDK 17 distribution and the Android SDK command-line build components in the following local directories:
