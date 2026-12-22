@@ -28,6 +28,9 @@ public final class HydrationScheduleTest {
             count++;
         }
         if(count!=25) throw new AssertionError("Expected 25 daily reminders, got "+count);
+        if(!HydrationSchedule.dayKey(instant("2026-12-22T23:59:59")).equals("2026-12-22") ||
+            !HydrationSchedule.dayKey(instant("2026-12-23T00:00:00")).equals("2026-12-23"))
+            throw new AssertionError("Daily hydration key did not roll over at midnight IST");
         if(HydrationSchedule.isDue(instant("2026-12-22T07:30:00"),instant("2026-12-22T07:30:00")) ||
             HydrationSchedule.isDue(instant("2026-12-22T20:30:00"),instant("2026-12-22T20:30:00")) ||
             HydrationSchedule.isDue(instant("2026-12-22T08:00:00"),instant("2026-12-22T08:10:00")) ||

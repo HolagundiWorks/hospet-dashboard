@@ -11,6 +11,10 @@ final class HydrationSchedule {
     private static final LocalTime FIRST=LocalTime.of(8,0), LAST=LocalTime.of(20,0);
     private static final long DELIVERY_GRACE_MS=5*60_000L;
 
+    static String dayKey(long millis) {
+        return Instant.ofEpochMilli(millis).atZone(HOSPET).toLocalDate().toString();
+    }
+
     static long nextAfter(long nowMillis) {
         ZonedDateTime now=Instant.ofEpochMilli(nowMillis).atZone(HOSPET);
         ZonedDateTime first=now.toLocalDate().atTime(FIRST).atZone(HOSPET);

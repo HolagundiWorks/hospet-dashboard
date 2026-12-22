@@ -70,8 +70,25 @@ final class HydrationReminder {
         return enabled(context) && store(context).getLong(PROMPT_UNTIL,0)>System.currentTimeMillis();
     }
 
-    static void dismiss(Context context) {
-        store(context).edit().remove(PROMPT_UNTIL).apply();
+    static int glassesToday(Context context) {
+        return glassesOn(context,System.currentTimeMillis());
+    }
+
+    static int glassesOn(Context context,long now) {
+        return Math.max(0,store(context).getInt("glasses-"+HydrationSchedule.dayKey(now),0));
+    }
+
+    static boolean logGlass(Context context,boolean fromReminder) {
+        return logGlass(context,fromReminder,System.currentTimeMillis());
+    }
+
+    static synchronized boolean logGlass(Context context,boolean fromReminder,long now) {
+        SharedPreferences data=store(context);
+        if(fromReminder && (!enabled(context) || data.getLong(PROMPT_UNTIL,0)<=now)) return false;
+        String key="glasses-"+HydrationSchedule.dayKey(now);
+        int count=glassesOn(context,now);
+        data.edit().putInt(key,count==Integer.MAX_VALUE?count:count+1).remove(PROMPT_UNTIL).apply();
+        return true;
     }
 
     static long slot(Intent intent) { return intent.getLongExtra(SLOT,0); }

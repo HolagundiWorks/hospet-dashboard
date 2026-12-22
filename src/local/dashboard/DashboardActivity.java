@@ -55,7 +55,7 @@ import java.util.regex.Pattern;
 
 public final class DashboardActivity extends Activity {
     private static final ZoneId HOSPET = ZoneId.of("Asia/Kolkata");
-    private static final String WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=15.26954&longitude=76.38710&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&hourly=wind_direction_10m,precipitation_probability,temperature_2m&past_days=1&timezone=Asia%2FKolkata&forecast_days=2";
+    private static final String WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=15.26954&longitude=76.38710&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&hourly=wind_direction_10m,precipitation_probability&past_days=1&timezone=Asia%2FKolkata&forecast_days=2";
     private static final String AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=15.26954&longitude=76.38710&current=us_aqi,pm2_5&timezone=Asia%2FKolkata";
     private static final String MATHA_URL = "https://srsmatha.org/panchanga.php?pdate=";
     private static final String EVENTS_URL = "https://srsmatha.org/panchangadays.php";
@@ -267,6 +267,27 @@ public final class DashboardActivity extends Activity {
             HydrationReminder.schedule(this);
             dashboard.invalidate();
         });
+        android.widget.TextView hydrationGoal=new android.widget.TextView(this);
+        hydrationGoal.setTextColor(0xffc1c7cd);
+        hydrationGoal.setTextSize(14);
+        hydrationGoal.setText("Hydration goal · "+DashboardSettings.hydrationGoal(settings)+" glasses");
+        panel.addView(hydrationGoal);
+        android.widget.SeekBar goalSlider=new android.widget.SeekBar(this);
+        goalSlider.setMin(1); goalSlider.setMax(20);
+        goalSlider.setProgress(DashboardSettings.hydrationGoal(settings));
+        goalSlider.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff33b1ff));
+        goalSlider.setThumbTintList(android.content.res.ColorStateList.valueOf(0xff33b1ff));
+        goalSlider.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff4d5358));
+        goalSlider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar bar,int progress,boolean fromUser) {
+                settings.edit().putInt(DashboardSettings.HYDRATION_GOAL,progress).apply();
+                hydrationGoal.setText("Hydration goal · "+progress+" glasses");
+                dashboard.invalidate();
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar bar) { }
+            public void onStopTrackingTouch(android.widget.SeekBar bar) { }
+        });
+        panel.addView(goalSlider);
         addToggle(panel,"Constellation background",DashboardSettings.SKY,dashboard::invalidate);
         addToggle(panel,"Live aircraft",DashboardSettings.AIRCRAFT,()->{
             if(settings.getBoolean(DashboardSettings.AIRCRAFT,true)) flights.start(); else flights.stop();
@@ -478,12 +499,13 @@ public final class DashboardActivity extends Activity {
         private static final int PRIMARY_PRESSED = 0xffbe95ff; // Purple 40
         private static final int PURPLE_DARK = 0xff6929c4; // Purple 70
         private static final int INFO = 0xff4589ff;
+        private static final int HYDRATION_ACCENT = 0xff33b1ff; // Carbon cyan 40
         private static final int SUCCESS = 0xff6fdc8c; // Green 30
         private static final int WEATHER_ACCENT = 0xfffddc69; // Yellow 20
         private static final int WARNING = 0xfff1c21b;
         private static final int CAUTION = 0xffff832b;
         private static final int ERROR = 0xffff8389; // Red 40
-        private static final int APP_CONTROL = 1, ALERT_CONTROL = 2, TIMER_CONTROL = 3, SOLAR_CONTROL = 4, EVENT_CONTROL = 5, WIND_CONTROL = 6, HYDRATION_CONTROL = 7;
+        private static final int APP_CONTROL = 1, ALERT_CONTROL = 2, TIMER_CONTROL = 3, SOLAR_CONTROL = 4, EVENT_CONTROL = 5, WIND_CONTROL = 6, HYDRATION_CONTROL = 7, HYDRATION_LOG_CONTROL = 8;
         private static final float WIDTH = 1440f, HEIGHT = 680f;
 
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -506,6 +528,7 @@ public final class DashboardActivity extends Activity {
         private final RectF solarHit = new RectF(32, 365, 615, 653);
         private final RectF eventHit = new RectF(945, 511, 1408, 665);
         private final RectF windHit = new RectF(32, 396, 285, 431);
+        private final RectF hydrationLogHit = new RectF(346, 232, 912, 345);
         private final GestureDetector timerTapDetector;
         private final SunPathDiagram sunDiagram=new SunPathDiagram(regular);
         private float touchStartY;
@@ -554,13 +577,14 @@ public final class DashboardActivity extends Activity {
                     if(!HydrationReminder.promptActive(getContext())) return new RectF();
                     float center=glassTheme?480:720;
                     return new RectF(center-145,8,center+145,64);
+                case HYDRATION_LOG_CONTROL: return hydrationLogHit;
                 default: return new RectF();
             }
         }
 
         private int controlAt(float x, float y) {
             if(windHit.contains(x,y)) return WIND_CONTROL;
-            for (int id=APP_CONTROL; id<=HYDRATION_CONTROL; id++) {
+            for (int id=APP_CONTROL; id<=HYDRATION_LOG_CONTROL; id++) {
                 if (id==TIMER_CONTROL) {
                     float dx=x-timerHit.centerX(), dy=y-timerHit.centerY();
                     float radius=timerHit.width()/2+12;
@@ -615,8 +639,11 @@ public final class DashboardActivity extends Activity {
                     break;
                 case WIND_CONTROL: showWindDetails(); break;
                 case HYDRATION_CONTROL:
-                    HydrationReminder.dismiss(getContext());
+                    HydrationReminder.logGlass(getContext(),true);
                     if(accessibilityFocus==HYDRATION_CONTROL) accessibilityFocus=View.NO_ID;
+                    break;
+                case HYDRATION_LOG_CONTROL:
+                    HydrationReminder.logGlass(getContext(),false);
                     break;
                 default: return;
             }
@@ -729,7 +756,9 @@ public final class DashboardActivity extends Activity {
             if (id == SOLAR_CONTROL) return solarPreviewMinute>=0?"Sun path preview at "+hhmm(solarPreviewMinute)+", tap to return to live":"Live sun path, adjust time to preview shadows";
             if (id == EVENT_CONTROL) return "Show Panchanga festival details";
             if (id == WIND_CONTROL) return "Show wind direction and 24-hour wind rose";
-            if (id == HYDRATION_CONTROL) return "Drink water, tap to dismiss hydration reminder";
+            if (id == HYDRATION_CONTROL) return "Drink water, tap to log one glass and dismiss the reminder";
+            if (id == HYDRATION_LOG_CONTROL) return "Hydration, "+HydrationReminder.glassesToday(getContext())+
+                " of "+DashboardSettings.hydrationGoal(settings)+" glasses. Tap to log one glass";
             return id == APP_CONTROL ? "Open launcher" : "Show dashboard alerts";
         }
 
@@ -749,6 +778,7 @@ public final class DashboardActivity extends Activity {
             info.setContentDescription(summary);
             for (int id=APP_CONTROL; id<=WIND_CONTROL; id++) info.addChild(this,id);
             if(HydrationReminder.promptActive(getContext())) info.addChild(this,HYDRATION_CONTROL);
+            info.addChild(this,HYDRATION_LOG_CONTROL);
         }
 
         @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() {
@@ -758,7 +788,7 @@ public final class DashboardActivity extends Activity {
                         AccessibilityNodeInfo host = AccessibilityNodeInfo.obtain(DashboardView.this);
                         onInitializeAccessibilityNodeInfo(host); return host;
                     }
-                    if (id < APP_CONTROL || id > HYDRATION_CONTROL ||
+                    if (id < APP_CONTROL || id > HYDRATION_LOG_CONTROL ||
                         (id==HYDRATION_CONTROL && !HydrationReminder.promptActive(getContext()))) return null;
                     AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
                     info.setSource(DashboardView.this,id); info.setParent(DashboardView.this);
@@ -793,7 +823,7 @@ public final class DashboardActivity extends Activity {
                     return info;
                 }
                 @Override public boolean performAction(int id, int action, Bundle arguments) {
-                    if (id < APP_CONTROL || id > HYDRATION_CONTROL ||
+                    if (id < APP_CONTROL || id > HYDRATION_LOG_CONTROL ||
                         (id==HYDRATION_CONTROL && !HydrationReminder.promptActive(getContext()))) return false;
                     if (action == AccessibilityNodeInfo.ACTION_CLICK) { activate(id); return true; }
                     if (id==TIMER_CONTROL && action==AccessibilityNodeInfo.ACTION_LONG_CLICK) { resetTimer(); return true; }
@@ -911,7 +941,7 @@ public final class DashboardActivity extends Activity {
             paint.setTypeface(medium); paint.setTextSize(23);
             text(c,level,(glassTheme?896:1240)-paint.measureText(level),baseline,23,batteryColor(),medium);
             if(HydrationReminder.promptActive(getContext()))
-                centered(c,"Drink water",glassTheme?480:720,baseline,23,INFO,semibold);
+                centered(c,"Drink water · +1 glass",glassTheme?480:720,baseline,23,HYDRATION_ACCENT,semibold);
             if(!glassTheme) line(c,32,64,1260,64,BORDER);
         }
 
@@ -1196,45 +1226,25 @@ public final class DashboardActivity extends Activity {
             }
         }
 
-        private void temperatureTrend(Canvas c,ZonedDateTime now) {
-            try {
-                JSONObject hourly=weather.getJSONObject("hourly");
-                JSONArray times=hourly.getJSONArray("time"), values=hourly.getJSONArray("temperature_2m");
-                LocalDateTime start=now.toLocalDateTime().withMinute(0).withSecond(0).withNano(0);
-                double[] samples=new double[25]; java.util.Arrays.fill(samples,Double.NaN);
-                double low=Double.POSITIVE_INFINITY, high=Double.NEGATIVE_INFINITY;
-                for(int i=0;i<times.length();i++) {
-                    long hour=java.time.Duration.between(start,LocalDateTime.parse(times.getString(i))).toHours();
-                    if(hour<0 || hour>24 || values.isNull(i)) continue;
-                    double value=values.getDouble(i);
-                    samples[(int)hour]=value; low=Math.min(low,value); high=Math.max(high,value);
-                }
-                if(!Double.isFinite(low)||!Double.isFinite(high)) return;
-                float chartLeft=365, chartWidth=529;
-                clearSky(c,chartLeft,280,chartLeft+chartWidth,322);
-                text(c,"Next 24h · °C",chartLeft,259,21,SECONDARY,regular);
-                String range=Math.round(low)+"–"+Math.round(high)+"°C";
-                paint.setTypeface(regular); paint.setTextSize(18);
-                text(c,range,894-paint.measureText(range),259,18,SECONDARY,regular);
-                Path trend=new Path(); boolean joined=false;
-                for(int i=0;i<samples.length;i++) {
-                    if(!Double.isFinite(samples[i])) { joined=false; continue; }
-                    float x=chartLeft+chartWidth*i/24f, y=322-(float)((samples[i]-low)/Math.max(1,high-low))*42;
-                    if(joined) trend.lineTo(x,y); else trend.moveTo(x,y);
-                    joined=true;
-                }
-                paint.setStyle(Paint.Style.STROKE);
-                if(glassTheme) {
-                    paint.setColor(0xcc000000); paint.setStrokeWidth(5);
-                    c.drawPath(trend,paint);
-                }
-                paint.setColor(glassTheme?WHITE:INFO); paint.setStrokeWidth(2.5f);
-                c.drawPath(trend,paint); paint.setStyle(Paint.Style.FILL);
-                text(c,"Now",chartLeft,337,14,MUTED,regular);
-                centered(c,"+12h",chartLeft+chartWidth/2,337,14,MUTED,regular);
-                paint.setTypeface(regular); paint.setTextSize(14);
-                text(c,"+24h",894-paint.measureText("+24h"),337,14,MUTED,regular);
-            } catch(Exception ignored) { }
+        private void hydrationPanel(Canvas c) {
+            int glasses=HydrationReminder.glassesToday(getContext()),goal=DashboardSettings.hydrationGoal(settings);
+            text(c,"Hydration",365,259,21,SECONDARY,regular);
+            String count=glasses+" / "+goal;
+            paint.setTypeface(semibold); paint.setTextSize(43);
+            float countWidth=paint.measureText(count);
+            float countSize=countWidth>300?43*300/countWidth:43;
+            paint.setTextSize(countSize);
+            float labelX=365+paint.measureText(count)+14;
+            text(c,count,365,306,countSize,WHITE,semibold);
+            text(c,"glasses",labelX,306,21,SECONDARY,regular);
+            text(c,"+ 1",841,303,31,HYDRATION_ACCENT,semibold);
+            clearSky(c,365,322,894,332);
+            float gap=goal==1?0:7f;
+            float width=(529-(goal-1)*gap)/goal;
+            for(int i=0;i<goal;i++) {
+                float left=365+i*(width+gap);
+                fill(c,left,322,left+width,332,i<glasses?HYDRATION_ACCENT:glassTheme?TRACK:LAYER);
+            }
         }
 
         private String rahuKala(LocalDate date) {
@@ -1311,7 +1321,7 @@ public final class DashboardActivity extends Activity {
             if(!glassTheme) line(c,620,86,620,226,BORDER);
             weatherPanel(c,weatherNow,now,weatherRecent);
             if(!glassTheme) line(c,365,226,900,226,BORDER);
-            temperatureTrend(c,now);
+            hydrationPanel(c);
             if(!glassTheme) {
                 line(c,925,86,925,653,BORDER);
                 line(c,32,355,900,355,BORDER);
