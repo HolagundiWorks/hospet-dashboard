@@ -13,7 +13,6 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PathMeasure;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -371,8 +370,8 @@ public final class DashboardActivity extends Activity {
         private final Map<String, Drawable> icons = new HashMap<>();
         private final RectF appHit = new RectF(20, 0, 197, 93);
         private final RectF alertHit = new RectF(630, 365, 905, 463);
-        private final RectF timerHit = new RectF(125, 263, 185, 323);
-        private final RectF resetHit = new RectF(130, 112, 485, 163);
+        private final RectF timerHit = new RectF(450, 218, 510, 259);
+        private final RectF resetHit = new RectF(403, 128, 557, 169);
         private final RectF solarHit = new RectF(250, 365, 615, 653);
         private final RectF eventHit = new RectF(945, 511, 1408, 665);
         private final RectF windHit = new RectF(630, 464, 905, 653);
@@ -620,39 +619,37 @@ public final class DashboardActivity extends Activity {
             line(c,32,64,1408,64,BORDER);
         }
 
-        private void focusClock(Canvas c, ZonedDateTime now, PomodoroTimer.State state, JSONObject current, boolean recent) {
-            float left=45, top=91, right=900, bottom=346, radius=(bottom-top)/2;
-            RectF capsule=new RectF(left,top,right,bottom);
+        private void clockPanel(Canvas c, ZonedDateTime now) {
+            fit(c,CLOCK.format(now),28,226,108,308,WHITE,mono);
+            fit(c,now.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy",Locale.ENGLISH)).toUpperCase(Locale.ENGLISH),32,261,22,300,WHITE,medium);
+        }
+
+        private void focusPanel(Canvas c, PomodoroTimer.State state) {
+            float cx=480, cy=218, radius=117;
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(6); paint.setColor(LAYER);
-            c.drawRoundRect(capsule,radius,radius,paint);
-            Path outline=new Path();
-            outline.moveTo((left+right)/2,top);
-            outline.lineTo(right-radius,top);
-            outline.arcTo(right-2*radius,top,right,bottom,-90,180,false);
-            outline.lineTo(left+radius,bottom);
-            outline.arcTo(left,top,left+2*radius,bottom,90,180,false);
-            outline.lineTo((left+right)/2,top);
-            PathMeasure measure=new PathMeasure(outline,false);
+            c.drawCircle(cx,cy,radius,paint);
             long duration=state.focus?PomodoroTimer.FOCUS:PomodoroTimer.BREAK;
             float progress=Math.min(1f,state.remaining/(float)duration);
-            Path segment=new Path();
-            measure.getSegment(0,measure.getLength()*progress,segment,true);
-            paint.setColor(INFO); c.drawPath(segment,paint); paint.setStyle(Paint.Style.FILL);
+            paint.setColor(INFO);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            c.drawArc(cx-radius,cy-radius,cx+radius,cy+radius,-90,360*progress,false,paint);
+            paint.setStrokeCap(Paint.Cap.BUTT); paint.setStyle(Paint.Style.FILL);
             long seconds=(state.remaining+999)/1000;
-            String timer=String.format(Locale.ENGLISH,"%s · %02d:%02d",state.focus?"FOCUS":"BREAK",seconds/60,seconds%60);
-            text(c,timer,144,135,23,MUTED,mono);
-            text(c,CLOCK.format(now),138,222,113,WHITE,mono);
-            text(c,now.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy",Locale.ENGLISH)).toUpperCase(Locale.ENGLISH),144,255,22,WHITE,medium);
-            icon(c,state.running?"pause--filled":"play--filled--alt",145,272,32,INFO);
-            dailySummary(c);
+            String timer=String.format(Locale.ENGLISH,"%02d:%02d",seconds/60,seconds%60);
+            centered(c,state.focus?"FOCUS":"BREAK",cx,159,20,MUTED,medium);
+            centeredFit(c,timer,cx,214,58,196,WHITE,mono);
+            icon(c,state.running?"pause--filled":"play--filled--alt",cx-16,225,32,INFO);
+            dailySummary(c,cx);
+        }
 
+        private void weatherPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean recent) {
             if(recent && current.has("temperature_2m") && !current.isNull("temperature_2m")) {
-                centeredFit(c,Math.round(current.optDouble("temperature_2m"))+"°C",692,183,76,260,WHITE,semibold);
-                centeredFit(c,weatherDescription(current.optInt("weather_code",-1)),692,219,26,260,WHITE,regular);
+                centeredFit(c,Math.round(current.optDouble("temperature_2m"))+"°C",760,183,76,260,WHITE,semibold);
+                centeredFit(c,weatherDescription(current.optInt("weather_code",-1)),760,219,26,260,WHITE,regular);
                 String humidity=current.isNull("relative_humidity_2m")?"--":Math.round(current.optDouble("relative_humidity_2m"))+"%";
-                centeredFit(c,"Humidity "+humidity,692,259,22,260,SECONDARY,regular);
-                centeredFit(c,"Rain "+rainChance(now),692,289,22,260,SECONDARY,regular);
-            } else centeredFit(c,"Weather unavailable",692,221,25,260,MUTED,regular);
+                centeredFit(c,"Humidity "+humidity,760,259,22,260,SECONDARY,regular);
+                centeredFit(c,"Rain "+rainChance(now),760,289,22,260,SECONDARY,regular);
+            } else centeredFit(c,"Weather unavailable",760,221,25,260,MUTED,regular);
         }
 
         private String rainChance(ZonedDateTime now) {
@@ -840,10 +837,11 @@ public final class DashboardActivity extends Activity {
             return hhmm(Math.round(solar[0]+length*period))+" – "+hhmm(Math.round(solar[0]+length*(period+1)));
         }
 
-        private void dailySummary(Canvas c) {
+        private void dailySummary(Canvas c, float center) {
             int completed=PomodoroTimer.completedToday(getContext());
-            text(c,"Daily focus · "+completed+" / 8 sessions",193,285,20,SECONDARY,medium);
-            for(int i=0;i<8;i++) fill(c,193+i*40,305,226+i*40,311,i<completed?INFO:LAYER);
+            centered(c,"Daily focus",center,273,15,SECONDARY,regular);
+            centered(c,completed+" / 8 sessions",center,294,18,WHITE,medium);
+            for(int i=0;i<8;i++) fill(c,center-66+i*17,306,center-53+i*17,311,i<completed?INFO:LAYER);
         }
 
         private void aircraftOverlay(Canvas c) {
@@ -887,7 +885,11 @@ public final class DashboardActivity extends Activity {
             MoonDisplay.Snapshot lunar=moon.snapshot(now.toInstant());
             PomodoroTimer.State state=PomodoroTimer.state(getContext());
             header(c);
-            focusClock(c,now,state,weatherNow,weatherRecent);
+            clockPanel(c,now);
+            line(c,345,86,345,345,BORDER);
+            focusPanel(c,state);
+            line(c,620,86,620,345,BORDER);
+            weatherPanel(c,weatherNow,now,weatherRecent);
             line(c,925,86,925,653,BORDER);
             line(c,32,355,900,355,BORDER);
             celestialPanel(c,now,lunar);
