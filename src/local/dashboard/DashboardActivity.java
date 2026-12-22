@@ -369,11 +369,11 @@ public final class DashboardActivity extends Activity {
         private final Typeface mono = Typeface.createFromAsset(getAssets(), "IBMPlexMono-Regular.ttf");
         private final Map<String, Drawable> icons = new HashMap<>();
         private final RectF appHit = new RectF(20, 0, 197, 93);
-        private final RectF alertHit = new RectF(630, 365, 905, 463);
-        private final RectF timerHit = new RectF(363, 101, 597, 335);
+        private final RectF alertHit = new RectF(345, 86, 620, 188);
+        private final RectF timerHit = new RectF(643, 393, 877, 627);
         private final RectF solarHit = new RectF(32, 365, 615, 653);
         private final RectF eventHit = new RectF(945, 511, 1408, 665);
-        private final RectF windHit = new RectF(630, 464, 905, 653);
+        private final RectF windHit = new RectF(345, 189, 620, 345);
         private float touchStartY;
         private int pressedControl;
         private int accessibilityFocus = View.NO_ID;
@@ -708,7 +708,7 @@ public final class DashboardActivity extends Activity {
         }
 
         private void windRose(Canvas c, ZonedDateTime now, double degrees) {
-            float cx=770,cy=578,r=53;
+            float cx=480,cy=279,r=46;
             int[] frequency=new int[8];
             try {
                 JSONObject hourly=weather.getJSONObject("hourly");
@@ -746,22 +746,21 @@ public final class DashboardActivity extends Activity {
         }
 
         private void aqiPanel(Canvas c, JSONObject aq, JSONObject current, ZonedDateTime now, boolean airRecent, boolean weatherRecent) {
-            line(c,620,365,620,653,BORDER);
-            text(c,"US AQI",642,387,21,SECONDARY,regular);
+            text(c,"US AQI",365,108,21,SECONDARY,regular);
             if(airRecent && aq.has("us_aqi") && !aq.isNull("us_aqi")) {
                 int number=(int)Math.round(aq.optDouble("us_aqi"));
                 int color=aqiColor(number);
-                text(c,String.valueOf(number),642,433,46,color,semibold);
-                fit(c,quality(number),642,457,20,258,color,regular);
-            } else text(c,"Unavailable",642,433,25,MUTED,regular);
-            line(c,642,470,900,470,BORDER);
-            text(c,"Wind",642,496,20,SECONDARY,regular);
+                text(c,String.valueOf(number),365,151,46,color,semibold);
+                fit(c,quality(number),365,176,20,235,color,regular);
+            } else text(c,"Unavailable",365,151,25,MUTED,regular);
+            line(c,365,188,600,188,BORDER);
+            text(c,"Wind",365,211,20,SECONDARY,regular);
             if(weatherRecent && current.has("wind_direction_10m") && !current.isNull("wind_direction_10m") && !current.isNull("wind_speed_10m")) {
                 double degrees=current.optDouble("wind_direction_10m");
-                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),707,496,23,193,WHITE,medium);
+                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),430,211,23,170,WHITE,medium);
                 windRose(c,now,degrees);
             } else {
-                fit(c,"Unavailable",707,496,20,193,MUTED,regular);
+                fit(c,"Unavailable",430,211,20,170,MUTED,regular);
                 windRose(c,now,Double.NaN);
             }
         }
@@ -901,13 +900,14 @@ public final class DashboardActivity extends Activity {
             moonHeader(c,lunar);
             clockPanel(c,now);
             line(c,345,86,345,345,BORDER);
-            focusPanel(c,state);
+            aqiPanel(c,aq,weatherNow,now,airRecent,weatherRecent);
             line(c,620,86,620,345,BORDER);
             weatherPanel(c,weatherNow,now,weatherRecent);
             line(c,925,86,925,653,BORDER);
             line(c,32,355,900,355,BORDER);
             solarPath(c,now);
-            aqiPanel(c,aq,weatherNow,now,airRecent,weatherRecent);
+            line(c,620,365,620,653,BORDER);
+            focusPanel(c,state);
             panchangaPanel(c,now);
             aircraftOverlay(c);
             if(accessibilityFocus!=View.NO_ID) {
