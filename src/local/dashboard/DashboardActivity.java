@@ -620,7 +620,7 @@ public final class DashboardActivity extends Activity {
             line(c,32,64,1408,64,BORDER);
         }
 
-        private void focusClock(Canvas c, ZonedDateTime now, PomodoroTimer.State state, MoonDisplay.Snapshot lunar) {
+        private void focusClock(Canvas c, ZonedDateTime now, PomodoroTimer.State state, JSONObject current, boolean recent) {
             float left=45, top=91, right=900, bottom=346, radius=(bottom-top)/2;
             RectF capsule=new RectF(left,top,right,bottom);
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(6); paint.setColor(LAYER);
@@ -646,10 +646,13 @@ public final class DashboardActivity extends Activity {
             icon(c,state.running?"pause--filled":"play--filled--alt",145,272,32,INFO);
             dailySummary(c);
 
-            if(lunar.image!=null) c.drawBitmap(lunar.image,null,new RectF(610,104,774,268),moonPaint);
-            else icon(c,"moon",639,133,106,MUTED);
-            centeredFit(c,lunar.phase,692,291,23,230,WHITE,semibold);
-            centered(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",692,316,19,SECONDARY,regular);
+            if(recent && current.has("temperature_2m") && !current.isNull("temperature_2m")) {
+                centeredFit(c,Math.round(current.optDouble("temperature_2m"))+"°C",692,183,76,260,WHITE,semibold);
+                centeredFit(c,weatherDescription(current.optInt("weather_code",-1)),692,219,26,260,WHITE,regular);
+                String humidity=current.isNull("relative_humidity_2m")?"--":Math.round(current.optDouble("relative_humidity_2m"))+"%";
+                centeredFit(c,"Humidity "+humidity,692,259,22,260,SECONDARY,regular);
+                centeredFit(c,"Rain "+rainChance(now),692,289,22,260,SECONDARY,regular);
+            } else centeredFit(c,"Weather unavailable",692,221,25,260,MUTED,regular);
         }
 
         private String rainChance(ZonedDateTime now) {
@@ -685,16 +688,12 @@ public final class DashboardActivity extends Activity {
             text(c,hhmm(solar[1]),right-64,617,21,WHITE,mono);
         }
 
-        private void weatherPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean recent) {
+        private void moonPanel(Canvas c, MoonDisplay.Snapshot lunar) {
             line(c,265,365,265,653,BORDER);
-            if(recent && current.has("temperature_2m") && !current.isNull("temperature_2m")) {
-                text(c,Math.round(current.optDouble("temperature_2m"))+"°C",32,416,54,WHITE,semibold);
-                fit(c,weatherDescription(current.optInt("weather_code",-1)),32,449,22,215,WHITE,regular);
-                String humidity=current.isNull("relative_humidity_2m")?"--":Math.round(current.optDouble("relative_humidity_2m"))+"%";
-                fit(c,"Humidity "+humidity,32,484,21,215,SECONDARY,regular);
-                fit(c,"Rain "+rainChance(now),32,514,21,215,SECONDARY,regular);
-            } else fit(c,"Weather unavailable",32,416,25,215,MUTED,regular);
-            solarPath(c,now);
+            if(lunar.image!=null) c.drawBitmap(lunar.image,null,new RectF(63,381,235,553),moonPaint);
+            else icon(c,"moon",93,411,112,MUTED);
+            centeredFit(c,lunar.phase,149,583,23,225,WHITE,semibold);
+            centeredFit(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",149,610,19,225,SECONDARY,regular);
         }
 
         private void windRose(Canvas c, ZonedDateTime now, double degrees) {
@@ -888,10 +887,11 @@ public final class DashboardActivity extends Activity {
             MoonDisplay.Snapshot lunar=moon.snapshot(now.toInstant());
             PomodoroTimer.State state=PomodoroTimer.state(getContext());
             header(c);
-            focusClock(c,now,state,lunar);
+            focusClock(c,now,state,weatherNow,weatherRecent);
             line(c,925,86,925,653,BORDER);
             line(c,32,355,900,355,BORDER);
-            weatherPanel(c,weatherNow,now,weatherRecent);
+            moonPanel(c,lunar);
+            solarPath(c,now);
             aqiPanel(c,aq,weatherNow,now,airRecent,weatherRecent);
             panchangaPanel(c,now);
             aircraftOverlay(c);
