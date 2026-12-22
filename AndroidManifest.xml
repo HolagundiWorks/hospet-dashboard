@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.dashboard" android:versionCode="18" android:versionName="3.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.dashboard" android:versionCode="19" android:versionName="3.3">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="32" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />

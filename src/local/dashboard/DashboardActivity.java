@@ -798,8 +798,6 @@ public final class DashboardActivity extends Activity {
             if(panchanga!=null && panchangaDate.equals(now.toLocalDate().toString())) {
                 String tithi=clean(panchanga[3].replace(" Shubha Tithou","")), paksha=reform(panchanga[2]);
                 int number=tithiNumber(tithi);
-                fit(c,tithi,950,130,42,458,WHITE,semibold);
-                text(c,paksha+(number>0?" · "+number:""),950,164,24,SECONDARY,medium);
                 String[] yearAndAyana=panchanga[0].split(",",2);
                 String year=reform(yearAndAyana[0]).replaceAll("(?i)\\s*Samvatsar(?:e|a)\\b","");
                 String ayana=yearAndAyana.length>1?reform(yearAndAyana[1]):"—";
@@ -810,10 +808,13 @@ public final class DashboardActivity extends Activity {
                 String yoga=clean(yogakarana[0].replace(" Yoge",""));
                 String karana=yogakarana.length>1?clean(yogakarana[1].replace(" Karana","")):"—";
                 String rutu=clean(season[0].replaceAll("(?i)\\s*Rutu",""));
-                line(c,950,184,1408,184,BORDER);
-                panchangaField(c,217,"Samvatsara",year,WHITE);
-                panchangaField(c,254,"Aayana",ayana,WHITE);
-                panchangaField(c,291,"Masa",masa,WHITE);
+                panchangaField(c,108,"Samvatsara",year,WHITE);
+                panchangaField(c,145,"Masa",masa,WHITE);
+                panchangaField(c,182,"Aayana",ayana,WHITE);
+                line(c,950,198,1408,198,BORDER);
+                fit(c,tithi,950,245,42,458,WHITE,semibold);
+                text(c,paksha+(number>0?" · "+number:""),950,276,24,SECONDARY,medium);
+                line(c,950,292,1408,292,BORDER);
                 panchangaField(c,328,"Rutu",rutu,WHITE);
                 panchangaField(c,365,"Nakshatra",nak,WHITE);
                 panchangaField(c,402,"Yoga",yoga,WHITE);
