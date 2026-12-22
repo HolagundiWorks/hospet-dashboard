@@ -108,7 +108,7 @@ final class HydrationReminder {
         try {
             player=MediaPlayer.create(context.getApplicationContext(),resource,attributes,AudioManager.AUDIO_SESSION_ID_GENERATE);
         } catch(RuntimeException failure) {
-            Log.w("HospetDashboard","Unable to prepare hydration chime",failure);
+            Log.w("Dinacharya","Unable to prepare hydration chime",failure);
             finished.run(); return;
         }
         if(player==null) { finished.run(); return; }
@@ -125,7 +125,7 @@ final class HydrationReminder {
             player.start();
             new Handler(Looper.getMainLooper()).postDelayed(complete,4000);
         } catch(RuntimeException failure) {
-            Log.w("HospetDashboard","Unable to play hydration chime",failure);
+            Log.w("Dinacharya","Unable to play hydration chime",failure);
             complete.run();
         }
     }

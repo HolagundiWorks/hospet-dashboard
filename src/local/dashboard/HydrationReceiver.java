@@ -9,6 +9,7 @@ public final class HydrationReceiver extends BroadcastReceiver {
         boolean due=HydrationReminder.ACTION.equals(intent.getAction()) &&
             HydrationReminder.acceptAlarm(context,HydrationReminder.slot(intent),System.currentTimeMillis());
         HydrationReminder.schedule(context);
+        if(!HydrationReminder.ACTION.equals(intent.getAction())) WellnessReminder.schedule(context);
         if(due) {
             PendingResult pending=goAsync();
             HydrationReminder.playChime(context,pending::finish);

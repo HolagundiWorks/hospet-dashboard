@@ -35,15 +35,20 @@ final class LauncherPanel extends FrameLayout {
     private final LinearLayout rail;
     private final View sectionDivider;
     private final LinearLayout railApps;
+    private final View dashboard;
+    private final PersonalDashboardView personal;
+    private final ImageView pageButton;
     private final Typeface font;
     private final ColorMatrixColorFilter monochrome;
     private final List<ResolveInfo> apps = new ArrayList<>();
     private FrameLayout drawer;
     private LinearLayout drawerApps;
 
-    LauncherPanel(Activity activity, View dashboard, Runnable dashboardSettings) {
+    LauncherPanel(Activity activity, View dashboard, PersonalDashboardView personal, Runnable dashboardSettings) {
         super(activity);
         this.activity = activity;
+        this.dashboard=dashboard;
+        this.personal=personal;
         packages = activity.getPackageManager();
         font = new Typeface.Builder(activity.getAssets(), "IBMPlexSans.ttf")
             .setFontVariationSettings("'wght' 500").build();
@@ -59,7 +64,11 @@ final class LauncherPanel extends FrameLayout {
         LinearLayout layout = new LinearLayout(activity);
         layout.setOrientation(LinearLayout.HORIZONTAL);
         layout.setBackgroundColor(BLACK);
-        layout.addView(dashboard, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
+        FrameLayout screens=new FrameLayout(activity);
+        screens.addView(dashboard,new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
+        screens.addView(personal,new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
+        personal.setVisibility(View.GONE);
+        layout.addView(screens, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
 
         FrameLayout railArea = new FrameLayout(activity);
         railArea.setBackgroundColor(BLACK);
@@ -70,6 +79,10 @@ final class LauncherPanel extends FrameLayout {
         railArea.addView(sectionDivider, sectionParams);
         rail = column();
         rail.setPadding(0, dp(5), 0, dp(5));
+        pageButton=railIcon("carbon_calendar");
+        pageButton.setContentDescription("Personal dashboard");
+        pageButton.setOnClickListener(view->showPersonal(personal.getVisibility()!=View.VISIBLE));
+        rail.addView(pageButton,new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,dp(42)));
         ImageView all = railIcon("carbon_application");
         all.setContentDescription("All apps");
         all.setOnClickListener(view -> openDrawer());
@@ -94,6 +107,18 @@ final class LauncherPanel extends FrameLayout {
         addView(layout, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         applyTheme();
         refreshApps();
+    }
+
+    boolean isPersonalVisible() { return personal.getVisibility()==View.VISIBLE; }
+
+    void showPersonal(boolean show) {
+        dashboard.setVisibility(show?View.GONE:View.VISIBLE);
+        personal.setVisibility(show?View.VISIBLE:View.GONE);
+        int icon=getResources().getIdentifier(show?"carbon_home":"carbon_calendar","drawable",activity.getPackageName());
+        pageButton.setImageDrawable(activity.getDrawable(icon));
+        pageButton.setColorFilter(show?0xff33b1ff:WHITE);
+        pageButton.setContentDescription(show?"Main dashboard":"Personal dashboard");
+        if(show) personal.updateClock(); else dashboard.invalidate();
     }
 
     void applyTheme() {

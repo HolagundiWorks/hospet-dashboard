@@ -28,9 +28,9 @@ $aligned = Join-Path $out 'dashboard-aligned.apk'
 Invoke-BuildTool (Join-Path $buildTools 'zipalign.exe') @('-f','4',$unsigned,$aligned)
 $key = Join-Path $project 'dashboard-local.jks'
 if (-not (Test-Path -LiteralPath $key)) {
-    Invoke-BuildTool (Join-Path $jdk 'bin\keytool.exe') @('-genkeypair','-keystore',$key,'-alias','dashboard','-keyalg','RSA','-keysize','2048','-validity','10000','-storepass','android','-keypass','android','-dname','CN=Hospet Dashboard')
+    Invoke-BuildTool (Join-Path $jdk 'bin\keytool.exe') @('-genkeypair','-keystore',$key,'-alias','dashboard','-keyalg','RSA','-keysize','2048','-validity','10000','-storepass','android','-keypass','android','-dname','CN=Dinacharya')
 }
-$apk = Join-Path $project 'Hospet-Dashboard.apk'
+$apk = Join-Path $project 'Dinacharya.apk'
 Invoke-BuildTool (Join-Path $buildTools 'apksigner.bat') @('sign','--ks',$key,'--ks-key-alias','dashboard','--ks-pass','pass:android','--key-pass','pass:android','--out',$apk,$aligned)
 Invoke-BuildTool (Join-Path $buildTools 'apksigner.bat') @('verify','--verbose',$apk)
 Get-Item -LiteralPath $apk | Select-Object FullName,Length

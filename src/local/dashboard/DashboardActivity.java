@@ -68,6 +68,7 @@ public final class DashboardActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private DashboardView dashboard;
+    private PersonalDashboardView personalDashboard;
     private LauncherPanel launcherPanel;
     private MoonDisplay moon;
     private ConstellationSky sky;
@@ -105,6 +106,7 @@ public final class DashboardActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             dashboard.invalidate();
+            if(launcherPanel!=null && launcherPanel.isPersonalVisible()) personalDashboard.updateClock();
             updateBrightness(false);
             if (System.currentTimeMillis() - lastRefresh >= REFRESH_MS) refresh();
             handler.postDelayed(this, 1000);
@@ -135,8 +137,9 @@ public final class DashboardActivity extends Activity {
         moon = new MoonDisplay(this);
         sky = new ConstellationSky(this);
         dashboard = new DashboardView(this);
+        personalDashboard=new PersonalDashboardView(this);
         flights = new FlightTracker(this, dashboard::invalidate);
-        launcherPanel = new LauncherPanel(this,dashboard,this::showDashboardSettings);
+        launcherPanel = new LauncherPanel(this,dashboard,personalDashboard,this::showDashboardSettings);
         setContentView(launcherPanel);
         immersive();
     }
@@ -148,11 +151,11 @@ public final class DashboardActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if(launcherPanel!=null) launcherPanel.closeDrawer();
+        if(launcherPanel!=null) { launcherPanel.closeDrawer(); launcherPanel.showPersonal(false); }
     }
 
     @Override public void onBackPressed() {
-        if(launcherPanel!=null) launcherPanel.closeDrawer();
+        if(launcherPanel!=null && !launcherPanel.closeDrawer()) launcherPanel.showPersonal(false);
     }
 
     @Override protected void onStart() {
@@ -161,6 +164,7 @@ public final class DashboardActivity extends Activity {
         if (System.currentTimeMillis() - lastRefresh >= REFRESH_MS) refresh();
         if(settings.getBoolean(DashboardSettings.AIRCRAFT,true)) flights.start();
         HydrationReminder.schedule(this);
+        WellnessReminder.schedule(this);
         updateBrightness(true);
         handler.post(tick);
     }
@@ -324,7 +328,7 @@ public final class DashboardActivity extends Activity {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(10000);
-        connection.setRequestProperty("User-Agent", "Hospet Dashboard/1.0");
+        connection.setRequestProperty("User-Agent", "Dinacharya/1.0");
         try (InputStream stream = connection.getInputStream()) { return read(stream); }
         finally { connection.disconnect(); }
     }
@@ -415,7 +419,7 @@ public final class DashboardActivity extends Activity {
                         .putLong("transition-end",calculated.endMillis).apply();
                     dashboard.invalidate();
                 });
-            } catch(Exception failure) { android.util.Log.w("HospetDashboard","Tithi ephemeris refresh failed",failure); }
+            } catch(Exception failure) { android.util.Log.w("Dinacharya","Tithi ephemeris refresh failed",failure); }
             moon.refresh(Instant.now());
             handler.post(() -> dashboard.invalidate());
         });
@@ -505,7 +509,7 @@ public final class DashboardActivity extends Activity {
         private static final int WARNING = 0xfff1c21b;
         private static final int CAUTION = 0xffff832b;
         private static final int ERROR = 0xffff8389; // Red 40
-        private static final int APP_CONTROL = 1, ALERT_CONTROL = 2, TIMER_CONTROL = 3, SOLAR_CONTROL = 4, EVENT_CONTROL = 5, WIND_CONTROL = 6, HYDRATION_CONTROL = 7, HYDRATION_LOG_CONTROL = 8;
+        private static final int APP_CONTROL = 1, ALERT_CONTROL = 2, TIMER_CONTROL = 3, SOLAR_CONTROL = 4, EVENT_CONTROL = 5, WIND_CONTROL = 6, HYDRATION_CONTROL = 7, HYDRATION_LOG_CONTROL = 8, WELLNESS_CONTROL = 9;
         private static final float WIDTH = 1440f, HEIGHT = 680f;
 
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -578,13 +582,17 @@ public final class DashboardActivity extends Activity {
                     float center=glassTheme?480:720;
                     return new RectF(center-145,8,center+145,64);
                 case HYDRATION_LOG_CONTROL: return hydrationLogHit;
+                case WELLNESS_CONTROL:
+                    if(HydrationReminder.promptActive(getContext()) || WellnessReminder.prompt(getContext()).isEmpty()) return new RectF();
+                    float wellnessCenter=glassTheme?480:720;
+                    return new RectF(wellnessCenter-145,8,wellnessCenter+145,64);
                 default: return new RectF();
             }
         }
 
         private int controlAt(float x, float y) {
             if(windHit.contains(x,y)) return WIND_CONTROL;
-            for (int id=APP_CONTROL; id<=HYDRATION_LOG_CONTROL; id++) {
+            for (int id=APP_CONTROL; id<=WELLNESS_CONTROL; id++) {
                 if (id==TIMER_CONTROL) {
                     float dx=x-timerHit.centerX(), dy=y-timerHit.centerY();
                     float radius=timerHit.width()/2+12;
@@ -644,6 +652,10 @@ public final class DashboardActivity extends Activity {
                     break;
                 case HYDRATION_LOG_CONTROL:
                     HydrationReminder.logGlass(getContext(),false);
+                    break;
+                case WELLNESS_CONTROL:
+                    WellnessReminder.dismiss(getContext());
+                    if(accessibilityFocus==WELLNESS_CONTROL) accessibilityFocus=View.NO_ID;
                     break;
                 default: return;
             }
@@ -759,6 +771,7 @@ public final class DashboardActivity extends Activity {
             if (id == HYDRATION_CONTROL) return "Drink water, tap to log one glass and dismiss the reminder";
             if (id == HYDRATION_LOG_CONTROL) return "Hydration, "+HydrationReminder.glassesToday(getContext())+
                 " of "+DashboardSettings.hydrationGoal(settings)+" glasses. Tap to log one glass";
+            if (id == WELLNESS_CONTROL) return WellnessReminder.prompt(getContext())+", tap to dismiss reminder";
             return id == APP_CONTROL ? "Open launcher" : "Show dashboard alerts";
         }
 
@@ -779,6 +792,7 @@ public final class DashboardActivity extends Activity {
             for (int id=APP_CONTROL; id<=WIND_CONTROL; id++) info.addChild(this,id);
             if(HydrationReminder.promptActive(getContext())) info.addChild(this,HYDRATION_CONTROL);
             info.addChild(this,HYDRATION_LOG_CONTROL);
+            if(!controlBounds(WELLNESS_CONTROL).isEmpty()) info.addChild(this,WELLNESS_CONTROL);
         }
 
         @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() {
@@ -788,8 +802,7 @@ public final class DashboardActivity extends Activity {
                         AccessibilityNodeInfo host = AccessibilityNodeInfo.obtain(DashboardView.this);
                         onInitializeAccessibilityNodeInfo(host); return host;
                     }
-                    if (id < APP_CONTROL || id > HYDRATION_LOG_CONTROL ||
-                        (id==HYDRATION_CONTROL && !HydrationReminder.promptActive(getContext()))) return null;
+                    if (id < APP_CONTROL || id > WELLNESS_CONTROL || controlBounds(id).isEmpty()) return null;
                     AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
                     info.setSource(DashboardView.this,id); info.setParent(DashboardView.this);
                     info.setPackageName(getPackageName()); info.setClassName("android.widget.Button");
@@ -823,8 +836,7 @@ public final class DashboardActivity extends Activity {
                     return info;
                 }
                 @Override public boolean performAction(int id, int action, Bundle arguments) {
-                    if (id < APP_CONTROL || id > HYDRATION_LOG_CONTROL ||
-                        (id==HYDRATION_CONTROL && !HydrationReminder.promptActive(getContext()))) return false;
+                    if (id < APP_CONTROL || id > WELLNESS_CONTROL || controlBounds(id).isEmpty()) return false;
                     if (action == AccessibilityNodeInfo.ACTION_CLICK) { activate(id); return true; }
                     if (id==TIMER_CONTROL && action==AccessibilityNodeInfo.ACTION_LONG_CLICK) { resetTimer(); return true; }
                     if(id==TIMER_CONTROL && action==AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId() && arguments!=null) {
@@ -942,6 +954,8 @@ public final class DashboardActivity extends Activity {
             text(c,level,(glassTheme?896:1240)-paint.measureText(level),baseline,23,batteryColor(),medium);
             if(HydrationReminder.promptActive(getContext()))
                 centered(c,"Drink water · +1 glass",glassTheme?480:720,baseline,23,HYDRATION_ACCENT,semibold);
+            else if(!WellnessReminder.prompt(getContext()).isEmpty())
+                centered(c,WellnessReminder.prompt(getContext()),glassTheme?480:720,baseline,23,SUCCESS,semibold);
             if(!glassTheme) line(c,32,64,1260,64,BORDER);
         }
 
@@ -1293,8 +1307,8 @@ public final class DashboardActivity extends Activity {
                 }
             }
             if(visible) {
-                boolean hydration=HydrationReminder.promptActive(getContext());
-                float center=glassTheme?(hydration?720:480):(hydration?1030:720);
+                boolean reminder=HydrationReminder.promptActive(getContext()) || !WellnessReminder.prompt(getContext()).isEmpty();
+                float center=glassTheme?(reminder?720:480):(reminder?1030:720);
                 centered(c,"ADS-B · adsb.lol",center,glassTheme?46:39,16,MUTED,regular);
             }
             if(animated) animationDelay=40;
@@ -1331,7 +1345,8 @@ public final class DashboardActivity extends Activity {
             focusPanel(c,state);
             panchangaPanel(c,now);
             aircraftOverlay(c);
-            if(accessibilityFocus==HYDRATION_CONTROL && !HydrationReminder.promptActive(getContext())) accessibilityFocus=View.NO_ID;
+            if((accessibilityFocus==HYDRATION_CONTROL || accessibilityFocus==WELLNESS_CONTROL) &&
+                controlBounds(accessibilityFocus).isEmpty()) accessibilityFocus=View.NO_ID;
             if(accessibilityFocus!=View.NO_ID) {
                 paint.setColor(WHITE); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3);
                 c.drawRect(controlBounds(accessibilityFocus),paint); paint.setStyle(Paint.Style.FILL);

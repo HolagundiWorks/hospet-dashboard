@@ -1,6 +1,10 @@
-# Hospet Dashboard
+# Dinacharya
+
+Your day, by the sky.
 
 A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface uses a black background, IBM Plex typography and Carbon icons and colors. It displays local time, weather including forecast daily high and low, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
+
+The calendar icon on the launcher rail opens the personal companion screen. It includes a locally editable appointment list with the next-event countdown, three priorities per day, quick notes, three editable habits with daily completion and streaks, and individually enabled wellness reminders (stretch at 10:15, 14:15 and 18:15, walk at 12:15 and 17:15, and screen breaks every two hours from 9:20 to 19:20). The design-tools section includes a dimension converter, a manual compass bearing reference, and calculated solar azimuth and elevation for Hospet at a selected date and time. Personal information is stored on the phone; no online calendar account is needed. The M11 lacks a magnetic-field sensor, so its compass is a manual reference.
 
 After nautical twilight, the night-sky glass theme highlights the local constellation stick figures through translucent, borderless, monochrome Carbon cards. On Android 12 and later, the sky is lightly softened beneath the cards, and text has a dark contrast halo for readability. The original theme is available from Dashboard settings and places constellation lines at 10% opacity in empty spaces around text and diagrams. Positions are calculated from J2000 catalog coordinates, the current time and Hospet's latitude and longitude. Only stars and lines above the local horizon are drawn. The view is north-up and stereographic, and the display clips the lowest sky near its edges. Actual visibility also depends on local observing conditions.
 
@@ -22,15 +26,15 @@ The build-tools directory must contain `aapt2.exe`, `d8.bat`, `zipalign.exe` and
 .\Build-Dashboard.ps1
 ```
 
-The build generates `Hospet-Dashboard.apk`, signed with a local development key. Existing installations require the original signing key for updates. The key, SDK files, build outputs, APKs and device screenshots are excluded from Git.
+The build generates `Dinacharya.apk`, signed with a local development key. Existing installations require the original signing key for updates. The key, SDK files, build outputs, APKs and device screenshots are excluded from Git.
 
 Install the APK using Android Debug Bridge:
 
 ```powershell
-adb install -r Hospet-Dashboard.apk
+adb install -r Dinacharya.apk
 ```
 
-Select **Hospet Dashboard** as the default Home app in Android settings. The clock, circular Pomodoro timer and weather have separate sections, and the Moon image and phase sit above the Panchānga column. Drag the outer focus ring clockwise to set a duration between zero and sixty minutes. Tap the time to start or pause, and double-tap it to reset to the selected duration. Changing the ring pauses the timer and prepares the selected duration.
+Select **Dinacharya** as the default Home app in Android settings. The clock, circular Pomodoro timer and weather have separate sections, and the Moon image and phase sit above the Panchānga column. Drag the outer focus ring clockwise to set a duration between zero and sixty minutes. Tap the time to start or pause, and double-tap it to reset to the selected duration. Changing the ring pauses the timer and prepares the selected duration.
 
 The combined sun-path and wind diagram shows an illustrative architectural model, the calculated solar trajectory for Hospet, and animated three-dimensional streamlines around the walls and above the roofs. A small potential-flow solver uses the model's solid geometry and the reported incoming wind, with zero normal flow at the walls, roof and ground. A reduced-order wake model adds alternating, convecting eddies that expand and dissipate on the leeward side. This is an illustrative model of wake turbulence rather than a full viscous flow simulation. The airflow overlay is composited at 50% opacity. Arrows are blue below 25°C and red at 25°C or above, using the reported local air temperature. Drag the yellow sun across the dotted path to preview the corresponding time, azimuth, elevation and ground shadows. The model automatically uses dark materials and glowing windows after sunset, and returns to the light materials during daytime or a daytime preview. Tap the time label to return to the live sun, or the wind label to see its 24-hour wind rose. Tap the app-grid icon to open the drawer.
 
@@ -63,4 +67,6 @@ New-Item -ItemType Directory -Force out/flight-test | Out-Null
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.BuildingWindFlowTest
 & "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/HydrationSchedule.java tests/HydrationScheduleTest.java
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.HydrationScheduleTest
+& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/HydrationSchedule.java src/local/dashboard/WellnessSchedule.java tests/WellnessScheduleTest.java
+& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.WellnessScheduleTest
 ```
