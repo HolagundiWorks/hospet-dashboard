@@ -160,6 +160,7 @@ public final class DashboardActivity extends Activity {
         registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (System.currentTimeMillis() - lastRefresh >= REFRESH_MS) refresh();
         if(settings.getBoolean(DashboardSettings.AIRCRAFT,true)) flights.start();
+        HydrationReminder.schedule(this);
         updateBrightness(true);
         handler.post(tick);
     }
@@ -262,6 +263,10 @@ public final class DashboardActivity extends Activity {
         });
         panel.addView(slider);
         addToggle(panel,"Completion chime",DashboardSettings.CHIME,()->{});
+        addToggle(panel,"Hydration · 30 min, 8 AM–8 PM",DashboardSettings.HYDRATION,()->{
+            HydrationReminder.schedule(this);
+            dashboard.invalidate();
+        });
         addToggle(panel,"Constellation background",DashboardSettings.SKY,dashboard::invalidate);
         addToggle(panel,"Live aircraft",DashboardSettings.AIRCRAFT,()->{
             if(settings.getBoolean(DashboardSettings.AIRCRAFT,true)) flights.start(); else flights.stop();
@@ -478,7 +483,7 @@ public final class DashboardActivity extends Activity {
         private static final int WARNING = 0xfff1c21b;
         private static final int CAUTION = 0xffff832b;
         private static final int ERROR = 0xffff8389; // Red 40
-        private static final int APP_CONTROL = 1, ALERT_CONTROL = 2, TIMER_CONTROL = 3, SOLAR_CONTROL = 4, EVENT_CONTROL = 5, WIND_CONTROL = 6;
+        private static final int APP_CONTROL = 1, ALERT_CONTROL = 2, TIMER_CONTROL = 3, SOLAR_CONTROL = 4, EVENT_CONTROL = 5, WIND_CONTROL = 6, HYDRATION_CONTROL = 7;
         private static final float WIDTH = 1440f, HEIGHT = 680f;
 
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -545,13 +550,17 @@ public final class DashboardActivity extends Activity {
                 case SOLAR_CONTROL: return solarHit;
                 case EVENT_CONTROL: return eventHit;
                 case WIND_CONTROL: return windHit;
+                case HYDRATION_CONTROL:
+                    if(!HydrationReminder.promptActive(getContext())) return new RectF();
+                    float center=glassTheme?480:720;
+                    return new RectF(center-145,8,center+145,64);
                 default: return new RectF();
             }
         }
 
         private int controlAt(float x, float y) {
             if(windHit.contains(x,y)) return WIND_CONTROL;
-            for (int id=APP_CONTROL; id<=WIND_CONTROL; id++) {
+            for (int id=APP_CONTROL; id<=HYDRATION_CONTROL; id++) {
                 if (id==TIMER_CONTROL) {
                     float dx=x-timerHit.centerX(), dy=y-timerHit.centerY();
                     float radius=timerHit.width()/2+12;
@@ -605,6 +614,10 @@ public final class DashboardActivity extends Activity {
                     showMessage("Panchānga events", (festival == null ? "No festival listed today" : festival) + "\n\nNext: " + String.join("\n",events.upcoming(today,5)) + "\n\nSri Raghavendra Swamy Matha\nTithi ending: estimated from NASA/JPL Horizons");
                     break;
                 case WIND_CONTROL: showWindDetails(); break;
+                case HYDRATION_CONTROL:
+                    HydrationReminder.dismiss(getContext());
+                    if(accessibilityFocus==HYDRATION_CONTROL) accessibilityFocus=View.NO_ID;
+                    break;
                 default: return;
             }
             invalidate();
@@ -716,6 +729,7 @@ public final class DashboardActivity extends Activity {
             if (id == SOLAR_CONTROL) return solarPreviewMinute>=0?"Sun path preview at "+hhmm(solarPreviewMinute)+", tap to return to live":"Live sun path, adjust time to preview shadows";
             if (id == EVENT_CONTROL) return "Show Panchanga festival details";
             if (id == WIND_CONTROL) return "Show wind direction and 24-hour wind rose";
+            if (id == HYDRATION_CONTROL) return "Drink water, tap to dismiss hydration reminder";
             return id == APP_CONTROL ? "Open launcher" : "Show dashboard alerts";
         }
 
@@ -734,6 +748,7 @@ public final class DashboardActivity extends Activity {
             summary += ", Daily focus " + PomodoroTimer.completedToday(getContext()) + " of 8 sessions";
             info.setContentDescription(summary);
             for (int id=APP_CONTROL; id<=WIND_CONTROL; id++) info.addChild(this,id);
+            if(HydrationReminder.promptActive(getContext())) info.addChild(this,HYDRATION_CONTROL);
         }
 
         @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() {
@@ -743,7 +758,8 @@ public final class DashboardActivity extends Activity {
                         AccessibilityNodeInfo host = AccessibilityNodeInfo.obtain(DashboardView.this);
                         onInitializeAccessibilityNodeInfo(host); return host;
                     }
-                    if (id < APP_CONTROL || id > WIND_CONTROL) return null;
+                    if (id < APP_CONTROL || id > HYDRATION_CONTROL ||
+                        (id==HYDRATION_CONTROL && !HydrationReminder.promptActive(getContext()))) return null;
                     AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
                     info.setSource(DashboardView.this,id); info.setParent(DashboardView.this);
                     info.setPackageName(getPackageName()); info.setClassName("android.widget.Button");
@@ -777,7 +793,8 @@ public final class DashboardActivity extends Activity {
                     return info;
                 }
                 @Override public boolean performAction(int id, int action, Bundle arguments) {
-                    if (id < APP_CONTROL || id > WIND_CONTROL) return false;
+                    if (id < APP_CONTROL || id > HYDRATION_CONTROL ||
+                        (id==HYDRATION_CONTROL && !HydrationReminder.promptActive(getContext()))) return false;
                     if (action == AccessibilityNodeInfo.ACTION_CLICK) { activate(id); return true; }
                     if (id==TIMER_CONTROL && action==AccessibilityNodeInfo.ACTION_LONG_CLICK) { resetTimer(); return true; }
                     if(id==TIMER_CONTROL && action==AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId() && arguments!=null) {
@@ -893,6 +910,8 @@ public final class DashboardActivity extends Activity {
             String level=battery<0?"--":battery+"%";
             paint.setTypeface(medium); paint.setTextSize(23);
             text(c,level,(glassTheme?896:1240)-paint.measureText(level),baseline,23,batteryColor(),medium);
+            if(HydrationReminder.promptActive(getContext()))
+                centered(c,"Drink water",glassTheme?480:720,baseline,23,INFO,semibold);
             if(!glassTheme) line(c,32,64,1260,64,BORDER);
         }
 
@@ -1263,7 +1282,11 @@ public final class DashboardActivity extends Activity {
                     centered(c,flight.details,labelX+width/2,labelY+18,14,SECONDARY,regular);
                 }
             }
-            if(visible) centered(c,"ADS-B · adsb.lol",glassTheme?480:720,glassTheme?46:39,16,MUTED,regular);
+            if(visible) {
+                boolean hydration=HydrationReminder.promptActive(getContext());
+                float center=glassTheme?(hydration?720:480):(hydration?1030:720);
+                centered(c,"ADS-B · adsb.lol",center,glassTheme?46:39,16,MUTED,regular);
+            }
             if(animated) animationDelay=40;
         }
 
@@ -1298,6 +1321,7 @@ public final class DashboardActivity extends Activity {
             focusPanel(c,state);
             panchangaPanel(c,now);
             aircraftOverlay(c);
+            if(accessibilityFocus==HYDRATION_CONTROL && !HydrationReminder.promptActive(getContext())) accessibilityFocus=View.NO_ID;
             if(accessibilityFocus!=View.NO_ID) {
                 paint.setColor(WHITE); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3);
                 c.drawRect(controlBounds(accessibilityFocus),paint); paint.setStyle(Paint.Style.FILL);

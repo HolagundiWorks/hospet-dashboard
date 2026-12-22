@@ -34,7 +34,7 @@ Select **Hospet Dashboard** as the default Home app in Android settings. The clo
 
 The combined sun-path and wind diagram shows an illustrative architectural model, the calculated solar trajectory for Hospet, and animated three-dimensional streamlines around the walls and above the roofs. A small potential-flow solver uses the model's solid geometry and the reported incoming wind, with zero normal flow at the walls, roof and ground. A reduced-order wake model adds alternating, convecting eddies that expand and dissipate on the leeward side. This is an illustrative model of wake turbulence rather than a full viscous flow simulation. The airflow overlay is composited at 50% opacity. Arrows are blue below 25°C and red at 25°C or above, using the reported local air temperature. Drag the yellow sun across the dotted path to preview the corresponding time, azimuth, elevation and ground shadows. The model automatically uses dark materials and glowing windows after sunset, and returns to the light materials during daytime or a daytime preview. Tap the time label to return to the live sun, or the wind label to see its 24-hour wind rose. Tap the app-grid icon to open the drawer.
 
-The timer ring is blue for focus and green for breaks. The settings icon opens dashboard preferences for the completion chime, automatic night dimming, night brightness, constellation background and aircraft display. Weather includes a compact 24-hour temperature forecast. Panchānga shows the next two published events and an approximate Tithi ending when the sunrise Tithi matches the Matha's daily listing. Aircraft labels include reported altitude and heading or ground track when available.
+The timer ring is blue for focus and green for breaks. The settings icon opens dashboard preferences for the completion chime, automatic night dimming, night brightness, constellation background and aircraft display. The hydration reminder plays a gentle chime every 30 minutes from 8 AM to 8 PM IST, including both endpoints. A small tappable "Drink water" prompt appears in the header for five minutes or until dismissed. The reminder follows the phone's notification volume, silent mode and Do Not Disturb settings and is rescheduled after reboot. Weather includes a compact 24-hour temperature forecast. Panchānga shows the next two published events and an approximate Tithi ending when the sunrise Tithi matches the Matha's daily listing. Aircraft labels include reported altitude and heading or ground track when available.
 
 ## Data and assets
 
@@ -61,4 +61,6 @@ New-Item -ItemType Directory -Force out/flight-test | Out-Null
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.TimerDialTest
 & "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/BuildingWindFlow.java tests/BuildingWindFlowTest.java
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.BuildingWindFlowTest
+& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/HydrationSchedule.java tests/HydrationScheduleTest.java
+& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.HydrationScheduleTest
 ```
