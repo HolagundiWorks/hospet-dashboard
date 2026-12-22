@@ -21,7 +21,8 @@ import java.util.Set;
 
 /** Faint constellation stick figures, positioned for the current Hospet sky. */
 final class ConstellationSky {
-    private static final int STAR_COLOR = 0x33f4f4f4;
+    private static final int STAR_COLOR = 0xfff4f4f4;
+    private static final int SKY_OPACITY = 26; // 10% of the 8-bit alpha range.
     private static final double MIN_UP = Math.sin(Math.toRadians(5));
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<double[]> stars=new ArrayList<>();
@@ -90,7 +91,9 @@ final class ConstellationSky {
     void draw(Canvas canvas, Instant instant, float width, float height) {
         if(frameMinute!=instant.getEpochSecond()/60) project(instant,width,height);
         if(!dark) return;
-        canvas.save(); canvas.clipRect(0,0,width,height);
+        // Apply opacity once to the entire background so intersecting lines and stars stay faint.
+        canvas.saveLayerAlpha(0,0,width,height,SKY_OPACITY);
+        canvas.clipRect(0,0,width,height);
         for(int[] edge:segments) if(visible[edge[0]] && visible[edge[1]]) {
             canvas.drawLine(x[edge[0]],y[edge[0]],x[edge[1]],y[edge[1]],paint);
         }
