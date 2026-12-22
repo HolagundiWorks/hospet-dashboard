@@ -486,6 +486,7 @@ public final class DashboardActivity extends Activity {
         private final Rect textBounds = new Rect();
         private boolean skyVisible;
         private boolean glassTheme;
+        private int animationDelay;
         private final GlassDashboardTheme glass=new GlassDashboardTheme();
         private final Paint moonPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Typeface regular = plex(400);
@@ -499,7 +500,7 @@ public final class DashboardActivity extends Activity {
         private final RectF timerHit = new RectF(643, 393, 877, 627);
         private final RectF solarHit = new RectF(32, 365, 615, 653);
         private final RectF eventHit = new RectF(945, 511, 1408, 665);
-        private final RectF windHit = new RectF(345, 227, 900, 345);
+        private final RectF windHit = new RectF(32, 396, 285, 431);
         private final GestureDetector timerTapDetector;
         private final SunPathDiagram sunDiagram=new SunPathDiagram(regular);
         private float touchStartY;
@@ -549,6 +550,7 @@ public final class DashboardActivity extends Activity {
         }
 
         private int controlAt(float x, float y) {
+            if(windHit.contains(x,y)) return WIND_CONTROL;
             for (int id=APP_CONTROL; id<=WIND_CONTROL; id++) {
                 if (id==TIMER_CONTROL) {
                     float dx=x-timerHit.centerX(), dy=y-timerHit.centerY();
@@ -602,12 +604,7 @@ public final class DashboardActivity extends Activity {
                     String festival = events.today(today);
                     showMessage("Panchānga events", (festival == null ? "No festival listed today" : festival) + "\n\nNext: " + String.join("\n",events.upcoming(today,5)) + "\n\nSri Raghavendra Swamy Matha\nTithi ending: estimated from NASA/JPL Horizons");
                     break;
-                case WIND_CONTROL:
-                    JSONObject currentWeather=current(weather);
-                    String wind=recent(currentWeather,ZonedDateTime.now(HOSPET),120) && !currentWeather.isNull("wind_direction_10m") && !currentWeather.isNull("wind_speed_10m")
-                        ? String.format(Locale.ENGLISH,"%s · %.0f km/h",direction(currentWeather.optDouble("wind_direction_10m")),currentWeather.optDouble("wind_speed_10m")) : "Current wind unavailable";
-                    showMessage("Wind rose",wind+"\n\nBlue sectors show the relative frequency of wind from each direction over the past 24 hours. The white marker indicates the current direction.\n\nOpen-Meteo");
-                    break;
+                case WIND_CONTROL: showWindDetails(); break;
                 default: return;
             }
             invalidate();
@@ -718,7 +715,7 @@ public final class DashboardActivity extends Activity {
             }
             if (id == SOLAR_CONTROL) return solarPreviewMinute>=0?"Sun path preview at "+hhmm(solarPreviewMinute)+", tap to return to live":"Live sun path, adjust time to preview shadows";
             if (id == EVENT_CONTROL) return "Show Panchanga festival details";
-            if (id == WIND_CONTROL) return "Show wind rose details";
+            if (id == WIND_CONTROL) return "Show wind direction and 24-hour wind rose";
             return id == APP_CONTROL ? "Open launcher" : "Show dashboard alerts";
         }
 
@@ -812,8 +809,19 @@ public final class DashboardActivity extends Activity {
             if(skyVisible && !value.isEmpty()) {
                 paint.getTextBounds(value,0,value.length(),textBounds);
                 // Clear the full label, including the spaces and a small margin between the sky and glyphs.
-                clearSky(c,x+Math.min(0,textBounds.left),baseline+textBounds.top,
-                    x+Math.max(paint.measureText(value),textBounds.right),baseline+textBounds.bottom);
+                float left=x+Math.min(0,textBounds.left), top=baseline+textBounds.top;
+                float right=x+Math.max(paint.measureText(value),textBounds.right), bottom=baseline+textBounds.bottom;
+                clearSky(c,left,top,right,bottom);
+            }
+            if(glassTheme) {
+                // A close dark halo protects the glyphs without covering the glass with rectangular labels.
+                paint.setColor(0xff000000); paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.min(4f,Math.max(2f,size*.065f)));
+                paint.setStrokeJoin(Paint.Join.ROUND);
+                paint.setShadowLayer(3f,0,0,0xff000000);
+                c.drawText(value,x,baseline,paint);
+                paint.clearShadowLayer(); paint.setStrokeJoin(Paint.Join.MITER);
+                paint.setColor(color); paint.setStyle(Paint.Style.FILL);
             }
             c.drawText(value,x,baseline,paint);
         }
@@ -968,17 +976,25 @@ public final class DashboardActivity extends Activity {
             return "--";
         }
 
-        private void solarPath(Canvas c, ZonedDateTime now) {
+        private void solarPath(Canvas c, ZonedDateTime now,JSONObject currentWeather,boolean weatherRecent) {
             clearSky(c,32,395,608,634);
             int[] solar=solarMinutes(now.toLocalDate());
             if(!now.toLocalDate().equals(solarPreviewDate)) solarPreviewMinute=-1;
             int minute=solarPreviewMinute>=0?solarPreviewMinute:now.getHour()*60+now.getMinute();
             sunDiagram.prepare(now.toLocalDate(),solar[0],solar[1]);
-            text(c,"Sun path",32,390,21,SECONDARY,regular);
+            text(c,"Sun path · Wind",32,390,21,SECONDARY,regular);
             String time=(solarPreviewMinute>=0?"Preview · ":"Live · ")+hhmm(minute);
             paint.setTypeface(medium); paint.setTextSize(20);
             text(c,time,601-paint.measureText(time),390,20,solarPreviewMinute>=0?WARNING:SECONDARY,medium);
-            sunDiagram.draw(c,minute);
+            double windDirection=windDirection(currentWeather,weatherRecent);
+            double windSpeed=weatherRecent?currentWeather.optDouble("wind_speed_10m"):Double.NaN;
+            double windTemperature=weatherRecent?currentWeather.optDouble("temperature_2m"):Double.NaN;
+            sunDiagram.draw(c,minute,windDirection,windSpeed,windTemperature,android.os.SystemClock.elapsedRealtime());
+            if(Double.isFinite(windDirection)&&Double.isFinite(windSpeed)&&windSpeed>0) animationDelay=60;
+            String wind=Double.isFinite(windDirection)&&Double.isFinite(windSpeed)
+                ? (windSpeed==0?"Calm":String.format(Locale.ENGLISH,"From %s · %.0f km/h",direction(windDirection),windSpeed))
+                : "Wind unavailable";
+            fit(c,wind,32,420,19,245,Double.isFinite(windDirection)?WHITE:MUTED,medium);
             if(solarPreviewMinute>=0) centeredFit(c,sunDiagram.readout(minute),318,649,19,240,WARNING,medium);
             icon(c,"sunrise",32,632,20,MUTED);
             text(c,hhmm(solar[0]),58,649,21,WHITE,mono);
@@ -989,9 +1005,41 @@ public final class DashboardActivity extends Activity {
             text(c,sunset,sunsetX,649,21,WHITE,mono);
         }
 
-        private void windRose(Canvas c, ZonedDateTime now, double degrees) {
-            float cx=glassTheme?835:817,cy=glassTheme?288:291,r=glassTheme?36:43;
-            clearSky(c,cx-r-23,cy-r-15,cx+r+23,cy+r+17);
+        private double windDirection(JSONObject current,boolean recent) {
+            double degrees=recent?current.optDouble("wind_direction_10m"):Double.NaN;
+            return Double.isFinite(degrees) && degrees>=0 && degrees<=360?degrees%360:Double.NaN;
+        }
+
+        private void showWindDetails() {
+            ZonedDateTime now=ZonedDateTime.now(HOSPET);
+            JSONObject data=current(weather);
+            boolean available=recent(data,now,120);
+            double degrees=windDirection(data,available), speed=available?data.optDouble("wind_speed_10m"):Double.NaN;
+            String label=Double.isFinite(degrees)&&Double.isFinite(speed)
+                ?String.format(Locale.ENGLISH,"Wind from %s · %.0f km/h",direction(degrees),speed)
+                :"Current wind unavailable";
+            android.widget.LinearLayout panel=new android.widget.LinearLayout(DashboardActivity.this);
+            panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+            panel.setPadding(dp(24),dp(8),dp(24),dp(8));
+            android.widget.TextView description=new android.widget.TextView(DashboardActivity.this);
+            description.setText(label+"\nFlow follows the reported wind direction and speed. Blue is below 25°C and red is 25°C or warmer, based on local air temperature. The rose shows wind sources over the past 24 hours.");
+            description.setTextColor(WHITE); description.setTextSize(16);
+            panel.addView(description);
+            View rose=new View(DashboardActivity.this) {
+                @Override protected void onDraw(Canvas canvas) {
+                    super.onDraw(canvas);
+                    windRose(canvas,now,degrees,getWidth()/2f,getHeight()/2f,Math.min(getWidth(),getHeight())*.36f);
+                }
+            };
+            panel.addView(rose,new android.widget.LinearLayout.LayoutParams(-1,dp(152)));
+            AlertDialog dialog=new AlertDialog.Builder(DashboardActivity.this).setTitle("Wind direction")
+                .setView(panel).setPositiveButton("Close",(d,w)->immersive()).create();
+            dialog.show();
+            if(dialog.getWindow()!=null) dialog.getWindow().setBackgroundDrawable(new ColorDrawable(LAYER));
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(INFO);
+        }
+
+        private void windRose(Canvas c, ZonedDateTime now, double degrees,float cx,float cy,float r) {
             int[] frequency=new int[8];
             try {
                 JSONObject hourly=weather.getJSONObject("hourly");
@@ -1009,7 +1057,7 @@ public final class DashboardActivity extends Activity {
                 line(c,cx,cy,cx+r*(float)Math.cos(a),cy+r*(float)Math.sin(a),TRACK);
             }
             if(max>0) {
-                paint.setColor(INFO);
+                paint.setColor(glassTheme?0xffa8a8a8:INFO);
                 for(int i=0;i<8;i++) if(frequency[i]>0) {
                     float length=r*frequency[i]/max;
                     c.drawArc(cx-length,cy-length,cx+length,cy+length,i*45-110,40,true,paint);
@@ -1024,8 +1072,11 @@ public final class DashboardActivity extends Activity {
                 arrow.lineTo(cx-8*dx+8*dy,cy-8*dy-8*dx); arrow.close();
                 paint.setColor(WHITE); paint.setStyle(Paint.Style.FILL); c.drawPath(arrow,paint);
             }
-            text(c,"W",cx-r-21,cy+5,14,MUTED,medium); text(c,"E",cx+r+9,cy+5,14,MUTED,medium);
-            centered(c,"N",cx,cy-r-7,14,MUTED,medium); centered(c,"S",cx,cy+r+15,14,MUTED,medium);
+            paint.setColor(MUTED); paint.setTypeface(medium); paint.setTextSize(19);
+            paint.setTextAlign(Paint.Align.CENTER);
+            c.drawText("W",cx-r-18,cy+7,paint); c.drawText("E",cx+r+18,cy+7,paint);
+            c.drawText("N",cx,cy-r-9,paint); c.drawText("S",cx,cy+r+23,paint);
+            paint.setTextAlign(Paint.Align.LEFT);
         }
 
         private void aqiPanel(Canvas c, JSONObject aq, boolean airRecent) {
@@ -1039,19 +1090,6 @@ public final class DashboardActivity extends Activity {
                     text(c,"sensitive groups",365,215,21,color,regular);
                 } else fit(c,quality(number),365,190,21,235,color,regular);
             } else text(c,"Unavailable",365,163,25,MUTED,regular);
-        }
-
-        private void windPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean weatherRecent) {
-            temperatureTrend(c,now);
-            text(c,"Wind",365,268,21,SECONDARY,regular);
-            if(weatherRecent && current.has("wind_direction_10m") && !current.isNull("wind_direction_10m") && !current.isNull("wind_speed_10m")) {
-                double degrees=current.optDouble("wind_direction_10m");
-                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),365,309,29,glassTheme?170:184,WHITE,medium);
-                windRose(c,now,degrees);
-            } else {
-                fit(c,"Unavailable",365,309,25,glassTheme?170:184,MUTED,regular);
-                windRose(c,now,Double.NaN);
-            }
         }
 
         private String clean(String value) { return value.trim().replaceAll("[,\\s]+$", ""); }
@@ -1153,9 +1191,12 @@ public final class DashboardActivity extends Activity {
                     samples[(int)hour]=value; low=Math.min(low,value); high=Math.max(high,value);
                 }
                 if(!Double.isFinite(low)||!Double.isFinite(high)) return;
-                float chartLeft=glassTheme?570:555, chartWidth=glassTheme?171:185;
+                float chartLeft=365, chartWidth=529;
                 clearSky(c,chartLeft,280,chartLeft+chartWidth,322);
-                text(c,"Next 24h · °C",chartLeft,259,17,SECONDARY,regular);
+                text(c,"Next 24h · °C",chartLeft,259,21,SECONDARY,regular);
+                String range=Math.round(low)+"–"+Math.round(high)+"°C";
+                paint.setTypeface(regular); paint.setTextSize(18);
+                text(c,range,894-paint.measureText(range),259,18,SECONDARY,regular);
                 Path trend=new Path(); boolean joined=false;
                 for(int i=0;i<samples.length;i++) {
                     if(!Double.isFinite(samples[i])) { joined=false; continue; }
@@ -1163,8 +1204,17 @@ public final class DashboardActivity extends Activity {
                     if(joined) trend.lineTo(x,y); else trend.moveTo(x,y);
                     joined=true;
                 }
-                paint.setColor(INFO); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.5f);
+                paint.setStyle(Paint.Style.STROKE);
+                if(glassTheme) {
+                    paint.setColor(0xcc000000); paint.setStrokeWidth(5);
+                    c.drawPath(trend,paint);
+                }
+                paint.setColor(glassTheme?WHITE:INFO); paint.setStrokeWidth(2.5f);
                 c.drawPath(trend,paint); paint.setStyle(Paint.Style.FILL);
+                text(c,"Now",chartLeft,337,14,MUTED,regular);
+                centered(c,"+12h",chartLeft+chartWidth/2,337,14,MUTED,regular);
+                paint.setTypeface(regular); paint.setTextSize(14);
+                text(c,"+24h",894-paint.measureText("+24h"),337,14,MUTED,regular);
             } catch(Exception ignored) { }
         }
 
@@ -1214,11 +1264,12 @@ public final class DashboardActivity extends Activity {
                 }
             }
             if(visible) centered(c,"ADS-B · adsb.lol",glassTheme?480:720,glassTheme?46:39,16,MUTED,regular);
-            if(animated && isShown() && ((android.os.PowerManager)getSystemService(POWER_SERVICE)).isInteractive()) postInvalidateDelayed(40);
+            if(animated) animationDelay=40;
         }
 
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
+            animationDelay=0;
             c.save(); c.translate(offsetX(),offsetY()); c.scale(scale(),scale());
             ZonedDateTime now=ZonedDateTime.now(HOSPET);
             JSONObject weatherNow=current(weather), aq=current(air);
@@ -1237,12 +1288,12 @@ public final class DashboardActivity extends Activity {
             if(!glassTheme) line(c,620,86,620,226,BORDER);
             weatherPanel(c,weatherNow,now,weatherRecent);
             if(!glassTheme) line(c,365,226,900,226,BORDER);
-            windPanel(c,weatherNow,now,weatherRecent);
+            temperatureTrend(c,now);
             if(!glassTheme) {
                 line(c,925,86,925,653,BORDER);
                 line(c,32,355,900,355,BORDER);
             }
-            solarPath(c,now);
+            solarPath(c,now,weatherNow,weatherRecent);
             if(!glassTheme) line(c,620,365,620,653,BORDER);
             focusPanel(c,state);
             panchangaPanel(c,now);
@@ -1252,6 +1303,8 @@ public final class DashboardActivity extends Activity {
                 c.drawRect(controlBounds(accessibilityFocus),paint); paint.setStyle(Paint.Style.FILL);
             }
             c.restore();
+            if(animationDelay>0 && isShown() && ((android.os.PowerManager)getSystemService(POWER_SERVICE)).isInteractive())
+                postInvalidateDelayed(animationDelay);
         }
 
     }

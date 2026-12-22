@@ -98,16 +98,16 @@ final class ConstellationSky {
         // Apply opacity once to the entire background so intersecting lines and stars stay faint.
         canvas.saveLayerAlpha(0,0,width,height,highlighted?160:SKY_OPACITY);
         canvas.clipRect(0,0,width,height);
-        paint.setColor(highlighted?0xff78a9ff:STAR_COLOR);
+        paint.setColor(STAR_COLOR);
         paint.setStrokeWidth(highlighted?1.7f:1.2f);
         for(int[] edge:segments) if(visible[edge[0]] && visible[edge[1]]) {
             canvas.drawLine(x[edge[0]],y[edge[0]],x[edge[1]],y[edge[1]],paint);
         }
         for(int i=0;i<stars.size();i++) if(visible[i]) {
             if(highlighted) {
-                paint.setColor(0x4078a9ff);
+                paint.setColor(0x40ffffff);
                 canvas.drawCircle(x[i],y[i],5.4f,paint);
-                paint.setColor(0xffd0e2ff);
+                paint.setColor(0xffffffff);
             }
             canvas.drawCircle(x[i],y[i],highlighted?2.5f:2.1f,paint);
         }

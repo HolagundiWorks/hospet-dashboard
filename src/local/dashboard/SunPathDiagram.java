@@ -4,6 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PathMeasure;
 import android.graphics.PointF;
 import android.graphics.Typeface;
 
@@ -28,6 +29,11 @@ final class SunPathDiagram {
     private final DashPathEffect dotted=new DashPathEffect(new float[]{3,5},0);
     private final Path trajectory=new Path();
     private final Path ground=groundCircle();
+    private final Path[] windPaths={new Path(),new Path(),new Path()};
+    private final PathMeasure[] windMeasures={new PathMeasure(),new PathMeasure(),new PathMeasure()};
+    private final Path windSegment=new Path(),windHead=new Path();
+    private final float[] windPosition=new float[2],windTangent=new float[2];
+    private double windBearing=Double.NaN;
     private LocalDate date;
     private int sunrise, sunset;
     private boolean night;
@@ -77,7 +83,7 @@ final class SunPathDiagram {
         return String.format(java.util.Locale.ENGLISH,"Az %d° · El %d°",Math.round(azimuth)%360,Math.round(sun.altitude()));
     }
 
-    void draw(Canvas canvas,int minute) {
+    void draw(Canvas canvas,int minute,double windFromDegrees,double windSpeed,double temperature,long elapsedMillis) {
         int index=minute-sunrise;
         boolean daylight=index>=0 && index<sunDirections.length && minute<sunset;
         night=!daylight;
@@ -91,6 +97,8 @@ final class SunPathDiagram {
         line(canvas,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,0,night?0xff343a3f:GRID,0.9f);
         line(canvas,0,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,night?0xff343a3f:GRID,0.9f);
         if(sun!=null && sun.up>0.015) for(Box box:BUILDINGS) shadow(canvas,box,sun);
+        if(Double.isFinite(windFromDegrees) && Double.isFinite(windSpeed) && windSpeed>0)
+            windArrows(canvas,windFromDegrees,windSpeed,temperature,elapsedMillis);
         canvas.restore();
 
         block(canvas,BUILDINGS[0]);
@@ -115,6 +123,59 @@ final class SunPathDiagram {
         canvas.restore();
     }
 
+    private void prepareWindPaths(double fromDegrees) {
+        if(windBearing==fromDegrees) return;
+        windBearing=fromDegrees;
+        double radians=Math.toRadians(fromDegrees);
+        // Meteorological direction is the source bearing. Flow points in the opposite direction.
+        double east=-Math.sin(radians), north=-Math.cos(radians);
+        double crossEast=-north, crossNorth=east;
+        for(int stream=0;stream<windPaths.length;stream++) {
+            double offset=(stream-1)*3.1;
+            double reach=Math.sqrt(GROUND_RADIUS*GROUND_RADIUS-offset*offset)-.32;
+            Path path=windPaths[stream]; path.reset();
+            for(int step=0;step<=24;step++) {
+                double fraction=step/24.0;
+                double along=reach*(fraction*2-1);
+                double bend=stream==1?.52*Math.sin(fraction*Math.PI*2):
+                    Math.signum(offset)*.63*Math.sin(fraction*Math.PI);
+                double lateral=offset+bend;
+                PointF point=project(east*along+crossEast*lateral,north*along+crossNorth*lateral,.035);
+                if(step==0) path.moveTo(point.x,point.y); else path.lineTo(point.x,point.y);
+            }
+            windMeasures[stream].setPath(path,false);
+        }
+    }
+
+    private void windArrows(Canvas canvas,double fromDegrees,double speed,double temperature,long elapsedMillis) {
+        prepareWindPaths(fromDegrees);
+        int color=!Double.isFinite(temperature)?(night?0xfff4f4f4:0xff161616)
+            :temperature>=25?(night?0xffff8389:0xffda1e28):(night?0xff78a9ff:0xff0f62fe);
+        float spacing=53f, velocity=18f+(float)Math.min(speed,60)*2.6f;
+        for(int stream=0;stream<windPaths.length;stream++) {
+            PathMeasure measure=windMeasures[stream];
+            paint.setColor((color&0x00ffffff)|0x40000000);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.4f);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            canvas.drawPath(windPaths[stream],paint);
+            float phase=(float)((elapsedMillis/1000.0*velocity+stream*17.0)%spacing);
+            for(float distance=phase;distance<measure.getLength();distance+=spacing) {
+                if(distance<9 || !measure.getPosTan(distance,windPosition,windTangent)) continue;
+                windSegment.reset();
+                measure.getSegment(Math.max(0,distance-24),distance,windSegment,true);
+                paint.setColor(color); paint.setStrokeWidth(2.5f); paint.setStyle(Paint.Style.STROKE);
+                canvas.drawPath(windSegment,paint);
+                float x=windPosition[0],y=windPosition[1],dx=windTangent[0],dy=windTangent[1];
+                windHead.reset(); windHead.moveTo(x,y);
+                windHead.lineTo(x-dx*9-dy*4.5f,y-dy*9+dx*4.5f);
+                windHead.lineTo(x-dx*9+dy*4.5f,y-dy*9-dx*4.5f);
+                windHead.close();
+                paint.setStyle(Paint.Style.FILL); canvas.drawPath(windHead,paint);
+            }
+            paint.setStrokeCap(Paint.Cap.BUTT);
+        }
+    }
+
     private static PointF project(double east,double north,double height) {
         return new PointF(ORIGIN_X+(float)(37*(-COS*east+SIN*north)),
             ORIGIN_Y+(float)(13*(SIN*east+COS*north)-24*height));
@@ -133,7 +194,9 @@ final class SunPathDiagram {
         float length=(float)Math.hypot(dx,dy);
         float x=edge.x+13*dx/length,y=edge.y+13*dy/length;
         paint.setColor(0xffc6c6c6); paint.setTextSize(15); paint.setStyle(Paint.Style.FILL);
+        paint.setShadowLayer(2.5f,0,0,0xff000000);
         paint.setTextAlign(Paint.Align.CENTER); canvas.drawText(label,x,y+5,paint); paint.setTextAlign(Paint.Align.LEFT);
+        paint.clearShadowLayer();
     }
 
     private static Path face(double... coordinates) {

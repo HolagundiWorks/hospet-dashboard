@@ -101,9 +101,8 @@ final class LauncherPanel extends FrameLayout {
         sectionDivider.setVisibility(glass?View.GONE:View.VISIBLE);
         if(glass) {
             GradientDrawable card=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff21272a,0xff161616});
+                new int[]{0xff262626,0xff161616});
             card.setCornerRadius(dp(4));
-            card.setStroke(1,0xff4d5358);
             rail.setBackground(card);
         } else rail.setBackground(null);
     }
