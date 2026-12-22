@@ -1,0 +1,16 @@
+/tools/
+/out/
+/.idea/
+/.vscode/
+/*.apk
+/*.idsig
+/*.jks
+/*.keystore
+/*.png
+/*-test.jpg
+/*-source.html
+/*-sample.json
+/mooninfo_*.json
+/moon-manifest.json
+/nasa-dial-app.js
+

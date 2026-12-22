@@ -1,0 +1,50 @@
+# Hospet Dashboard
+
+A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface uses a black background, IBM Plex typography and Carbon icons and colors. It displays local time, weather, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
+
+Aircraft reported near Hospet appear as moving aircraft icons on the dashboard. The projection is north-up, with equal scale for east and north. Aircraft positions are refreshed using ADS-B data, then animated from the reported ground speed and track until the observation expires. Empty or unavailable coverage leaves the dashboard clear. The keyless flight feed is polled every four minutes when idle and every 30 seconds when recent aircraft are found, with a daily request limit and rate-limit backoff.
+
+## Build on Windows
+
+The project builds directly with the Android SDK and Java 17. Place a JDK 17 distribution and the Android SDK command-line build components in the following local directories:
+
+```text
+tools/jdk/<jdk distribution>/
+tools/build-tools/android-14/
+tools/platform/android-12/android.jar
+```
+
+The build-tools directory must contain `aapt2.exe`, `d8.bat`, `zipalign.exe` and `apksigner.bat`. These paths are used by the included PowerShell build script. Download the SDK components from the [Android developer website](https://developer.android.com/studio) and arrange them in this layout before running:
+
+```powershell
+.\Build-Dashboard.ps1
+```
+
+The build generates `Hospet-Dashboard.apk`, signed with a local development key. Existing installations require the original signing key for updates. The key, SDK files, build outputs, APKs and device screenshots are excluded from Git.
+
+Install the APK using Android Debug Bridge:
+
+```powershell
+adb install -r Hospet-Dashboard.apk
+```
+
+Select **Hospet Dashboard** as the default Home app in Android settings. Tap the app-grid icon to open the drawer, the solar diagram or wind rose for their details, the Moon for its image, and the focus timer to reset it.
+
+## Data and assets
+
+- [Open-Meteo](https://open-meteo.com/) supplies weather and modeled air quality.
+- [Sri Raghavendra Swamy Matha](https://srsmatha.org/panchanga.php) supplies the daily Panchānga and [festival calendar](https://srsmatha.org/panchangadays.php).
+- [NASA Scientific Visualization Studio](https://svs.gsfc.nasa.gov/) supplies Moon imagery and metadata. The bundled metadata covers 2026 and 2027.
+- [adsb.lol](https://www.adsb.lol/docs/open-data/api) supplies reported aircraft positions under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) data license. Coverage varies by receiver availability. The dashboard is intended for ambient viewing.
+- [IBM Carbon Design System](https://carbondesignsystem.com/) icons and font assets retain their accompanying licenses in `assets/`.
+
+## Flight projection check
+
+The included Java check verifies cardinal bearings, speed extrapolation, geographic offset and expiration. It needs no network connection or Android runtime:
+
+```powershell
+$jdk = (Get-ChildItem tools/jdk -Directory | Select-Object -First 1).FullName
+New-Item -ItemType Directory -Force out/flight-test | Out-Null
+& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/FlightMotion.java tests/FlightMotionTest.java
+& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.FlightMotionTest
+```
