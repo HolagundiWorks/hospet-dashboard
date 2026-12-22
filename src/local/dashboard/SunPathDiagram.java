@@ -5,6 +5,7 @@ import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PointF;
+import android.graphics.Typeface;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -15,7 +16,7 @@ final class SunPathDiagram {
     private static final int GROUND=0xfff4f4f4, OUTLINE=0xff8d8d8d, GRID=0xffc6c6c6;
     private static final int ROOF=0xffffffff, EAST_WALL=0xffc6c6c6, NORTH_WALL=0xffe0e0e0;
     private static final int SUN=0xfff1c21b;
-    private static final float ORIGIN_X=318, ORIGIN_Y=565, SUN_RADIUS=6;
+    private static final float ORIGIN_X=318, ORIGIN_Y=565, SUN_RADIUS=6, GROUND_RADIUS=4.8f;
     private static final double SIN=.5, COS=Math.sqrt(3)/2;
     private static final Box[] BUILDINGS={
         new Box(-3.5,-1.05,-2.3,-1.45,0,1.1),
@@ -26,11 +27,13 @@ final class SunPathDiagram {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final DashPathEffect dotted=new DashPathEffect(new float[]{3,5},0);
     private final Path trajectory=new Path();
-    private final Path ground=face(-4.6,-3.25,0,4.6,-3.25,0,4.6,3.25,0,-4.6,3.25,0);
+    private final Path ground=groundCircle();
     private LocalDate date;
     private int sunrise, sunset;
     private PointF[] pathPoints=new PointF[0];
     private SkyProjection.Horizontal[] sunDirections=new SkyProjection.Horizontal[0];
+
+    SunPathDiagram(Typeface font) { paint.setTypeface(font); }
 
     private static final class Box {
         final double e0,e1,n0,n1,bottom,top;
@@ -73,10 +76,10 @@ final class SunPathDiagram {
 
         paint.setStyle(Paint.Style.STROKE); paint.setColor(0xffb28600); paint.setStrokeWidth(1.8f);
         paint.setPathEffect(dotted); canvas.drawPath(trajectory,paint); paint.setPathEffect(null);
-        surface(canvas,ground,GROUND,GRID);
+        surface(canvas,ground,GROUND,OUTLINE);
         canvas.save(); canvas.clipPath(ground);
-        for(int i=-4;i<=4;i++) line(canvas,i,-3.25,0,i,3.25,0,0xffe0e0e0,0.7f);
-        for(int i=-3;i<=3;i++) line(canvas,-4.6,i,0,4.6,i,0,0xffe0e0e0,0.7f);
+        line(canvas,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,0,GRID,0.9f);
+        line(canvas,0,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,GRID,0.9f);
         if(sun!=null && sun.up>0.015) for(Box box:BUILDINGS) shadow(canvas,box,sun);
         canvas.restore();
 
@@ -87,6 +90,10 @@ final class SunPathDiagram {
         windows(canvas);
         block(canvas,BUILDINGS[3]);
         for(double e=.8;e<2.2;e+=.27) line(canvas,e,-.95,2.56,e,.25,2.56,0xffc6c6c6,0.8f);
+        cardinal(canvas,"N",0,1);
+        cardinal(canvas,"E",1,0);
+        cardinal(canvas,"S",0,-1);
+        cardinal(canvas,"W",-1,0);
 
         if(daylight) {
             PointF position=pathPoints[index];
@@ -101,6 +108,22 @@ final class SunPathDiagram {
     private static PointF project(double east,double north,double height) {
         return new PointF(ORIGIN_X+(float)(37*(-COS*east+SIN*north)),
             ORIGIN_Y+(float)(13*(SIN*east+COS*north)-24*height));
+    }
+
+    private static Path groundCircle() {
+        Path path=new Path();
+        path.addOval(ORIGIN_X-37*GROUND_RADIUS,ORIGIN_Y-13*GROUND_RADIUS,
+            ORIGIN_X+37*GROUND_RADIUS,ORIGIN_Y+13*GROUND_RADIUS,Path.Direction.CW);
+        return path;
+    }
+
+    private void cardinal(Canvas canvas,String label,double east,double north) {
+        PointF edge=project(east*GROUND_RADIUS,north*GROUND_RADIUS,0);
+        float dx=edge.x-ORIGIN_X,dy=edge.y-ORIGIN_Y;
+        float length=(float)Math.hypot(dx,dy);
+        float x=edge.x+13*dx/length,y=edge.y+13*dy/length;
+        paint.setColor(0xffc6c6c6); paint.setTextSize(15); paint.setStyle(Paint.Style.FILL);
+        paint.setTextAlign(Paint.Align.CENTER); canvas.drawText(label,x,y+5,paint); paint.setTextAlign(Paint.Align.LEFT);
     }
 
     private static Path face(double... coordinates) {

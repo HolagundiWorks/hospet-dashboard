@@ -380,7 +380,7 @@ public final class DashboardActivity extends Activity {
         private final RectF eventHit = new RectF(945, 511, 1408, 665);
         private final RectF windHit = new RectF(345, 227, 900, 345);
         private final GestureDetector timerTapDetector;
-        private final SunPathDiagram sunDiagram=new SunPathDiagram();
+        private final SunPathDiagram sunDiagram=new SunPathDiagram(regular);
         private float touchStartY;
         private int pressedControl;
         private int accessibilityFocus = View.NO_ID;
