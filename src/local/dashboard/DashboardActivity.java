@@ -54,7 +54,7 @@ import java.util.regex.Pattern;
 
 public final class DashboardActivity extends Activity {
     private static final ZoneId HOSPET = ZoneId.of("Asia/Kolkata");
-    private static final String WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=15.26954&longitude=76.38710&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m&daily=sunrise,sunset&hourly=wind_direction_10m,precipitation_probability&past_days=1&timezone=Asia%2FKolkata&forecast_days=2";
+    private static final String WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=15.26954&longitude=76.38710&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&hourly=wind_direction_10m,precipitation_probability&past_days=1&timezone=Asia%2FKolkata&forecast_days=2";
     private static final String AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=15.26954&longitude=76.38710&current=us_aqi,pm2_5&timezone=Asia%2FKolkata";
     private static final String MATHA_URL = "https://srsmatha.org/panchanga.php?pdate=";
     private static final String EVENTS_URL = "https://srsmatha.org/panchangadays.php";
@@ -67,6 +67,7 @@ public final class DashboardActivity extends Activity {
     private DashboardView dashboard;
     private LauncherPanel launcherPanel;
     private MoonDisplay moon;
+    private ConstellationSky sky;
     private FlightTracker flights;
     private SharedPreferences cache;
     private JSONObject weather;
@@ -117,6 +118,7 @@ public final class DashboardActivity extends Activity {
         events = new PanchangaEvents(cache.getString("festival-page", asset("panchangadays.html")));
         eventsDate = cache.getString("festival-date", "");
         moon = new MoonDisplay(this);
+        sky = new ConstellationSky(this);
         dashboard = new DashboardView(this);
         flights = new FlightTracker(this, dashboard::invalidate);
         launcherPanel = new LauncherPanel(this,dashboard);
@@ -434,6 +436,7 @@ public final class DashboardActivity extends Activity {
             message += "\n\nBattery: " + (battery >= 0 ? battery + "%" : "Unknown") + " · " + charging;
             message += "\n\nWeather and air quality: Open-Meteo / CAMS";
             message += "\nPanchānga: Sri Raghavendra Swamy Matha\nMoon imagery: NASA SVS";
+            message += "\nConstellation lines: D3-Celestial / Olaf Frohn";
             message += "\nAircraft: adsb.lol (ODbL 1.0) · " + flights.status();
             showMessage("Air quality and battery", message);
         }
@@ -665,12 +668,25 @@ public final class DashboardActivity extends Activity {
         }
 
         private void weatherPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean recent) {
+            fit(c,dailyTemperatureRange(now.toLocalDate()),642,109,19,258,SECONDARY,regular);
             if(recent && current.has("temperature_2m") && !current.isNull("temperature_2m")) {
                 fit(c,Math.round(current.optDouble("temperature_2m"))+"°C",642,163,58,258,WHITE,semibold);
                 fit(c,weatherDescription(current.optInt("weather_code",-1)),642,190,23,258,WHITE,regular);
                 String humidity=current.isNull("relative_humidity_2m")?"--":Math.round(current.optDouble("relative_humidity_2m"))+"%";
                 fit(c,"Humidity "+humidity+" · Rain "+rainChance(now),642,215,20,258,SECONDARY,regular);
             } else fit(c,"Weather unavailable",642,163,25,258,MUTED,regular);
+        }
+
+        private String dailyTemperatureRange(LocalDate date) {
+            try {
+                JSONObject daily=weather.getJSONObject("daily");
+                JSONArray dates=daily.getJSONArray("time"), highs=daily.getJSONArray("temperature_2m_max"), lows=daily.getJSONArray("temperature_2m_min");
+                for(int i=0;i<dates.length();i++) if(date.toString().equals(dates.getString(i))) {
+                    if(highs.isNull(i) || lows.isNull(i)) break;
+                    return "High "+Math.round(highs.getDouble(i))+"° · Low "+Math.round(lows.getDouble(i))+"°";
+                }
+            } catch(Exception ignored) { }
+            return "High -- · Low --";
         }
 
         private String rainChance(ZonedDateTime now) {
@@ -900,6 +916,7 @@ public final class DashboardActivity extends Activity {
             boolean weatherRecent=recent(weatherNow,now,120), airRecent=recent(aq,now,180);
             MoonDisplay.Snapshot lunar=moon.snapshot(now.toInstant());
             PomodoroTimer.State state=PomodoroTimer.state(getContext());
+            sky.draw(c,now.toInstant(),WIDTH,HEIGHT);
             header(c);
             moonHeader(c,lunar);
             clockPanel(c,now);

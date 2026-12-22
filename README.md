@@ -1,6 +1,8 @@
 # Hospet Dashboard
 
-A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface uses a black background, IBM Plex typography and Carbon icons and colors. It displays local time, weather, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
+A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface uses a black background, IBM Plex typography and Carbon icons and colors. It displays local time, weather including forecast daily high and low, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
+
+After nautical twilight, constellation stick figures appear behind the interface at 20% opacity. Their positions are calculated from J2000 catalog coordinates, the current time and Hospet's latitude and longitude. Only stars and lines above the local horizon are drawn. The view is north-up and stereographic, and the display clips the lowest sky near its edges. Actual visibility also depends on local observing conditions.
 
 Aircraft reported near Hospet appear as moving aircraft icons on the dashboard. The projection is north-up, with equal scale for east and north. Aircraft positions are refreshed using ADS-B data, then animated from the reported ground speed and track until the observation expires. Empty or unavailable coverage leaves the dashboard clear. The keyless flight feed is polled every four minutes when idle and every 30 seconds when recent aircraft are found, with a daily request limit and rate-limit backoff.
 
@@ -35,16 +37,19 @@ Select **Hospet Dashboard** as the default Home app in Android settings. The clo
 - [Open-Meteo](https://open-meteo.com/) supplies weather and modeled air quality.
 - [Sri Raghavendra Swamy Matha](https://srsmatha.org/panchanga.php) supplies the daily Panchānga and [festival calendar](https://srsmatha.org/panchangadays.php).
 - [NASA Scientific Visualization Studio](https://svs.gsfc.nasa.gov/) supplies Moon imagery and metadata. The bundled metadata covers 2026 and 2027.
+- [D3-Celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn supplies the J2000 constellation line catalog. Its license is included in `assets/D3-Celestial-LICENSE.txt`.
 - [adsb.lol](https://www.adsb.lol/docs/open-data/api) supplies reported aircraft positions under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) data license. Coverage varies by receiver availability. The dashboard is intended for ambient viewing.
 - [IBM Carbon Design System](https://carbondesignsystem.com/) icons and font assets retain their accompanying licenses in `assets/`.
 
-## Flight projection check
+## Projection checks
 
-The included Java check verifies cardinal bearings, speed extrapolation, geographic offset and expiration. It needs no network connection or Android runtime:
+The included Java checks verify cardinal flight bearings, speed extrapolation, geographic offset, expiration, and the local sky's day/night visibility and Orion projection. They need no network connection or Android runtime:
 
 ```powershell
 $jdk = (Get-ChildItem tools/jdk -Directory | Select-Object -First 1).FullName
 New-Item -ItemType Directory -Force out/flight-test | Out-Null
 & "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/FlightMotion.java tests/FlightMotionTest.java
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.FlightMotionTest
+& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/SkyProjection.java tests/SkyProjectionTest.java
+& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.SkyProjectionTest
 ```
