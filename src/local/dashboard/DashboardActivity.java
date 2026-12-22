@@ -373,7 +373,7 @@ public final class DashboardActivity extends Activity {
         private final RectF alertHit = new RectF(630, 365, 905, 463);
         private final RectF timerHit = new RectF(125, 263, 185, 323);
         private final RectF resetHit = new RectF(130, 112, 485, 163);
-        private final RectF solarHit = new RectF(275, 365, 615, 653);
+        private final RectF solarHit = new RectF(250, 365, 615, 653);
         private final RectF eventHit = new RectF(945, 511, 1408, 665);
         private final RectF windHit = new RectF(630, 464, 905, 653);
         private float touchStartY;
@@ -667,8 +667,8 @@ public final class DashboardActivity extends Activity {
 
         private void solarPath(Canvas c, ZonedDateTime now) {
             int[] solar=solarMinutes(now.toLocalDate());
-            float left=286, right=601, bottom=586, height=153;
-            text(c,"Sun path",286,391,21,SECONDARY,regular);
+            float left=258, right=601, bottom=558, height=132;
+            centered(c,"Sun path",(left+right)/2,391,21,SECONDARY,regular);
             Path curve=new Path(); curve.moveTo(left,bottom);
             for(int i=1;i<=40;i++) {
                 float t=i/40f;
@@ -682,18 +682,18 @@ public final class DashboardActivity extends Activity {
                 float t=(minute-solar[0])/(float)(solar[1]-solar[0]);
                 paint.setColor(WARNING); c.drawCircle(left+(right-left)*t,bottom-height*(float)Math.sin(Math.PI*t),5,paint);
             }
-            icon(c,"sunrise",left,600,20,MUTED);
-            text(c,hhmm(solar[0]),left+26,617,21,WHITE,mono);
-            icon(c,"sunset",right-90,600,20,MUTED);
-            text(c,hhmm(solar[1]),right-64,617,21,WHITE,mono);
+            icon(c,"sunrise",left,572,20,MUTED);
+            text(c,hhmm(solar[0]),left+26,589,21,WHITE,mono);
+            icon(c,"sunset",right-90,572,20,MUTED);
+            text(c,hhmm(solar[1]),right-64,589,21,WHITE,mono);
         }
 
-        private void moonPanel(Canvas c, MoonDisplay.Snapshot lunar) {
-            line(c,265,365,265,653,BORDER);
-            if(lunar.image!=null) c.drawBitmap(lunar.image,null,new RectF(63,381,235,553),moonPaint);
-            else icon(c,"moon",93,411,112,MUTED);
-            centeredFit(c,lunar.phase,149,583,23,225,WHITE,semibold);
-            centeredFit(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",149,610,19,225,SECONDARY,regular);
+        private void celestialPanel(Canvas c, ZonedDateTime now, MoonDisplay.Snapshot lunar) {
+            if(lunar.image!=null) c.drawBitmap(lunar.image,null,new RectF(63,385,235,557),moonPaint);
+            else icon(c,"moon",93,415,112,MUTED);
+            centeredFit(c,lunar.phase,149,589,23,225,WHITE,semibold);
+            centeredFit(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",149,616,19,225,SECONDARY,regular);
+            solarPath(c,now);
         }
 
         private void windRose(Canvas c, ZonedDateTime now, double degrees) {
@@ -890,8 +890,7 @@ public final class DashboardActivity extends Activity {
             focusClock(c,now,state,weatherNow,weatherRecent);
             line(c,925,86,925,653,BORDER);
             line(c,32,355,900,355,BORDER);
-            moonPanel(c,lunar);
-            solarPath(c,now);
+            celestialPanel(c,now,lunar);
             aqiPanel(c,aq,weatherNow,now,airRecent,weatherRecent);
             panchangaPanel(c,now);
             aircraftOverlay(c);
