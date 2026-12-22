@@ -5,7 +5,7 @@ import java.util.List;
 public final class BuildingWindFlowTest {
     public static void main(String[] args) {
         BuildingWindFlow.Box[] boxes=BuildingWindFlow.MODEL;
-        int checked=0,roofPasses=0;
+        int checked=0,roofPasses=0,wakeSamples=0;
         for(int bearing=0;bearing<360;bearing+=5) {
             BuildingWindFlow flow=new BuildingWindFlow(boxes,bearing);
             for(double[] seed:new double[][]{{-3.1,.35},{3.1,.35},{-.7,1.85},{.7,1.85}}) {
@@ -32,7 +32,23 @@ public final class BuildingWindFlowTest {
                 if(roofPass) roofPasses++;
                 checked++;
             }
+            BuildingWindFlow.Wake wake=new BuildingWindFlow.Wake(boxes,bearing);
+            boolean visibleWake=false;
+            for(double time=1;time<8;time+=.25) {
+                for(BuildingWindFlow.Wake.Vortex vortex:wake.vortices(time)) {
+                    for(BuildingWindFlow.Sample point:vortex.points) {
+                        if(point==null) continue;
+                        for(BuildingWindFlow.Box box:boxes)
+                            if(box.contains(point.east,point.north,point.up,0))
+                                throw new AssertionError("Wake enters a solid at "+bearing+" degrees");
+                        if(!BuildingWindFlow.occluded(point,boxes,.5,Math.sqrt(3)/2,13.0/24)) visibleWake=true;
+                        wakeSamples++;
+                    }
+                }
+            }
+            if(!visibleWake) throw new AssertionError("No visible wake at "+bearing+" degrees");
         }
         System.out.println("Checked "+checked+" streamlines in 72 bearings, "+roofPasses+" over roofs; no solid intersections.");
+        System.out.println("Checked "+wakeSamples+" wake samples with visible, solid-free eddies in every bearing.");
     }
 }

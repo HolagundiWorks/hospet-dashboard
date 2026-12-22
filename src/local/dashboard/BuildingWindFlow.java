@@ -34,6 +34,90 @@ final class BuildingWindFlow {
         }
     }
 
+    /** Reduced-order unsteady wake: alternating eddies shed from the lee side and advect downwind. */
+    static final class Wake {
+        private static final double PERIOD=1.05, LIFETIME=3.55;
+        private final Box[] boxes;
+        private final double eastward,northward,crossEast,crossNorth,centerCross,halfWidth,outerLee;
+
+        Wake(Box[] boxes,double fromDegrees) {
+            this.boxes=boxes;
+            double radians=Math.toRadians(fromDegrees);
+            eastward=-Math.sin(radians); northward=-Math.cos(radians);
+            crossEast=-northward; crossNorth=eastward;
+            double low=Double.POSITIVE_INFINITY,high=Double.NEGATIVE_INFINITY,lee=Double.NEGATIVE_INFINITY;
+            for(Box box:boxes) for(double e:new double[]{box.e0,box.e1}) for(double n:new double[]{box.n0,box.n1}) {
+                double cross=e*crossEast+n*crossNorth;
+                low=Math.min(low,cross); high=Math.max(high,cross);
+                lee=Math.max(lee,e*eastward+n*northward);
+            }
+            centerCross=(low+high)/2;
+            halfWidth=Math.min(1.35,Math.max(.65,(high-low)*.23));
+            outerLee=lee;
+        }
+
+        static final class Vortex {
+            final List<Sample> points=new ArrayList<>();
+            final double strength;
+            Vortex(double strength) { this.strength=strength; }
+        }
+
+        private double leeAt(double cross,double up) {
+            double furthest=Double.NEGATIVE_INFINITY;
+            for(Box box:boxes) {
+                if(up<box.bottom || up>box.top) continue;
+                double start=Double.NEGATIVE_INFINITY,end=Double.POSITIVE_INFINITY;
+                double[] direction={eastward,northward},origin={crossEast*cross,crossNorth*cross};
+                double[] min={box.e0,box.n0},max={box.e1,box.n1};
+                for(int axis=0;axis<2;axis++) {
+                    if(Math.abs(direction[axis])<.00001) {
+                        if(origin[axis]<min[axis] || origin[axis]>max[axis]) { start=1; end=0; break; }
+                        continue;
+                    }
+                    double a=(min[axis]-origin[axis])/direction[axis],b=(max[axis]-origin[axis])/direction[axis];
+                    start=Math.max(start,Math.min(a,b)); end=Math.min(end,Math.max(a,b));
+                }
+                if(start<=end) furthest=Math.max(furthest,end);
+            }
+            return Double.isFinite(furthest)?furthest:outerLee;
+        }
+
+        List<Vortex> vortices(double time) {
+            List<Vortex> vortices=new ArrayList<>();
+            long latest=(long)Math.floor(time/PERIOD);
+            for(long number=latest;number>=Math.max(0,latest-3);number--) {
+                double age=time-number*PERIOD;
+                if(age<0 || age>LIFETIME) continue;
+                double side=(number&1)==0?1:-1;
+                double height=.58+.15*Math.sin(age*2.1+number);
+                double lateral=centerCross+side*halfWidth*(.53+.12*age);
+                double radius=.31+.115*age;
+                double along=leeAt(lateral,height)+radius+.24+.64*age;
+                double fade=Math.min(1,age/.28)*Math.max(0,1-age/LIFETIME);
+                Vortex vortex=new Vortex(fade);
+                // A particle trail follows the circulation of the convecting, expanding eddy.
+                double angle=side*(age*3.8+number*.72);
+                for(int i=0;i<=22;i++) {
+                    double fraction=i/22.0;
+                    double phase=angle-side*(1-fraction)*Math.PI*1.45;
+                    double r=radius*(.55+.45*fraction);
+                    double s=along+r*Math.cos(phase),c=lateral+r*Math.sin(phase);
+                    double e=eastward*s+crossEast*c,n=northward*s+crossNorth*c;
+                    double z=height+.14*Math.sin(phase);
+                    if(Math.hypot(e,n)>6.35) {
+                        vortex.points.add(null);
+                        continue;
+                    }
+                    boolean inside=false;
+                    for(Box box:boxes) if(box.contains(e,n,z,.04)) { inside=true; break; }
+                    vortex.points.add(inside?null:new Sample(e,n,z,age));
+                }
+                if(vortex.points.size()>3) vortices.add(vortex);
+            }
+            return vortices;
+        }
+    }
+
     private final Box[] boxes;
     private final double eastward,northward;
     private final boolean[] solid=new boolean[PLANE*Z];

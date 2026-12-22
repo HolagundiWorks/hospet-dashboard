@@ -28,9 +28,12 @@ final class SunPathDiagram {
     private final Path trajectory=new Path();
     private final Path ground=groundCircle();
     private final List<WindTrace> windTraces=new ArrayList<>();
-    private final Path windSegment=new Path(),windHead=new Path();
+    private final Path windSegment=new Path(),windHead=new Path(),wakePath=new Path();
     private final float[] windPosition=new float[2],windTangent=new float[2];
     private double windBearing=Double.NaN;
+    private BuildingWindFlow.Wake wake;
+    private long lastWindFrame;
+    private double windTime;
     private LocalDate date;
     private int sunrise, sunset;
     private boolean night;
@@ -96,8 +99,12 @@ final class SunPathDiagram {
         windows(canvas);
         block(canvas,BUILDINGS[3]);
         for(double e=.8;e<2.2;e+=.27) line(canvas,e,-.95,2.56,e,.25,2.56,night?0xff697077:0xffc6c6c6,0.8f);
-        if(Double.isFinite(windFromDegrees) && Double.isFinite(windSpeed) && windSpeed>0)
+        if(Double.isFinite(windFromDegrees) && Double.isFinite(windSpeed) && windSpeed>0) {
+            // Composite the entire airflow layer at 20% opacity, including intersections and heads.
+            canvas.saveLayerAlpha(32,395,608,634,51);
             windArrows(canvas,windFromDegrees,windSpeed,temperature,elapsedMillis);
+            canvas.restore();
+        } else lastWindFrame=0;
         cardinal(canvas,"N",0,1);
         cardinal(canvas,"E",1,0);
         cardinal(canvas,"S",0,-1);
@@ -117,6 +124,7 @@ final class SunPathDiagram {
         if(windBearing==fromDegrees) return;
         windBearing=fromDegrees;
         BuildingWindFlow flow=new BuildingWindFlow(BUILDINGS,fromDegrees);
+        wake=new BuildingWindFlow.Wake(BUILDINGS,fromDegrees);
         windTraces.clear();
         // Two streamlines enter near ground level and two enter just below the tallest roof.
         for(double[] seed:new double[][]{{-3.1,.35},{3.1,.35},{-.7,1.85},{.7,1.85}}) {
@@ -178,13 +186,15 @@ final class SunPathDiagram {
         int color=!Double.isFinite(temperature)?(night?0xfff4f4f4:0xff161616)
             :temperature>=25?(night?0xffff8389:0xffda1e28):(night?0xff78a9ff:0xff0f62fe);
         double spacing=2.35,velocity=.3+Math.min(speed,60)*.105;
+        if(lastWindFrame>0) windTime+=Math.min(250,Math.max(0,elapsedMillis-lastWindFrame))*.001*velocity;
+        lastWindFrame=elapsedMillis;
         for(int stream=0;stream<windTraces.size();stream++) {
             WindTrace trace=windTraces.get(stream);
             paint.setColor((color&0x00ffffff)|0x40000000);
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.7f);
             paint.setStrokeCap(Paint.Cap.ROUND);
             canvas.drawPath(trace.visiblePath,paint);
-            double phase=(elapsedMillis/1000.0*velocity+stream*.71)%spacing;
+            double phase=(windTime+stream*.71)%spacing;
             for(double time=phase;time<trace.times[trace.times.length-1];time+=spacing) {
                 float distance=trace.distanceAt(time);
                 for(float[] span:trace.visibleSpans) {
@@ -203,6 +213,42 @@ final class SunPathDiagram {
                     break;
                 }
             }
+            paint.setStrokeCap(Paint.Cap.BUTT);
+        }
+        drawWake(canvas,color);
+    }
+
+    private void drawWake(Canvas canvas,int color) {
+        if(wake==null) return;
+        for(BuildingWindFlow.Wake.Vortex vortex:wake.vortices(windTime)) {
+            wakePath.reset();
+            PointF previous=null,lastVisible=null,previousVisible=null;
+            for(BuildingWindFlow.Sample sample:vortex.points) {
+                if(sample==null || BuildingWindFlow.occluded(sample,BUILDINGS,SIN,COS,13.0/24)) {
+                    previous=null; previousVisible=null; lastVisible=null;
+                    continue;
+                }
+                PointF point=project(sample.east,sample.north,sample.up);
+                if(previous==null) wakePath.moveTo(point.x,point.y);
+                else wakePath.lineTo(point.x,point.y);
+                previousVisible=lastVisible; lastVisible=point; previous=point;
+            }
+            int opacity=(int)Math.round(255*vortex.strength);
+            if(opacity<8) continue;
+            paint.setColor((color&0x00ffffff)|(opacity<<24));
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3.1f);
+            paint.setStrokeCap(Paint.Cap.ROUND); canvas.drawPath(wakePath,paint);
+            if(previousVisible==null || lastVisible==null) continue;
+            float dx=lastVisible.x-previousVisible.x,dy=lastVisible.y-previousVisible.y;
+            float length=(float)Math.hypot(dx,dy);
+            if(length<.01f) continue;
+            dx/=length; dy/=length;
+            float x=lastVisible.x,y=lastVisible.y;
+            windHead.reset(); windHead.moveTo(x,y);
+            windHead.lineTo(x-dx*11-dy*5.5f,y-dy*11+dx*5.5f);
+            windHead.lineTo(x-dx*11+dy*5.5f,y-dy*11-dx*5.5f);
+            windHead.close();
+            paint.setStyle(Paint.Style.FILL); canvas.drawPath(windHead,paint);
             paint.setStrokeCap(Paint.Cap.BUTT);
         }
     }

@@ -1022,7 +1022,7 @@ public final class DashboardActivity extends Activity {
             panel.setOrientation(android.widget.LinearLayout.VERTICAL);
             panel.setPadding(dp(24),dp(8),dp(24),dp(8));
             android.widget.TextView description=new android.widget.TextView(DashboardActivity.this);
-            description.setText(label+"\nA simplified 3D potential-flow model bends the arrows around walls and over roofs. Blue is below 25°C and red is 25°C or warmer, based on local air temperature. The rose shows wind sources over the past 24 hours.");
+            description.setText(label+"\nA 3D potential-flow model guides the arrows around walls and roofs. Alternating wake eddies show turbulence downwind. Blue is below 25°C and red is 25°C or warmer, based on local air temperature.");
             description.setTextColor(WHITE); description.setTextSize(16);
             panel.addView(description);
             View rose=new View(DashboardActivity.this) {
