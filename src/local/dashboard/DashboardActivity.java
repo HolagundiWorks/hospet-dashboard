@@ -371,11 +371,11 @@ public final class DashboardActivity extends Activity {
         private final Map<String, Drawable> icons = new HashMap<>();
         private final RectF appHit = new RectF(20, 0, 197, 93);
         private final RectF alertHit = new RectF(630, 365, 905, 463);
-        private final RectF timerHit = new RectF(125, 280, 225, 338);
+        private final RectF timerHit = new RectF(125, 263, 185, 323);
         private final RectF resetHit = new RectF(130, 112, 485, 163);
-        private final RectF solarHit = new RectF(320, 365, 615, 548);
+        private final RectF solarHit = new RectF(275, 365, 615, 653);
         private final RectF eventHit = new RectF(945, 511, 1408, 665);
-        private final RectF windHit = new RectF(630, 464, 905, 548);
+        private final RectF windHit = new RectF(630, 464, 905, 653);
         private float touchStartY;
         private int pressedControl;
         private int accessibilityFocus = View.NO_ID;
@@ -640,10 +640,11 @@ public final class DashboardActivity extends Activity {
             paint.setColor(INFO); c.drawPath(segment,paint); paint.setStyle(Paint.Style.FILL);
             long seconds=(state.remaining+999)/1000;
             String timer=String.format(Locale.ENGLISH,"%s · %02d:%02d",state.focus?"FOCUS":"BREAK",seconds/60,seconds%60);
-            text(c,timer,144,143,23,MUTED,mono);
-            text(c,CLOCK.format(now),138,235,113,WHITE,mono);
-            text(c,now.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy",Locale.ENGLISH)).toUpperCase(Locale.ENGLISH),144,267,22,WHITE,medium);
-            icon(c,state.running?"pause--filled":"play--filled--alt",145,291,32,INFO);
+            text(c,timer,144,135,23,MUTED,mono);
+            text(c,CLOCK.format(now),138,222,113,WHITE,mono);
+            text(c,now.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy",Locale.ENGLISH)).toUpperCase(Locale.ENGLISH),144,255,22,WHITE,medium);
+            icon(c,state.running?"pause--filled":"play--filled--alt",145,272,32,INFO);
+            dailySummary(c);
 
             if(lunar.image!=null) c.drawBitmap(lunar.image,null,new RectF(610,104,774,268),moonPaint);
             else icon(c,"moon",639,133,106,MUTED);
@@ -663,8 +664,8 @@ public final class DashboardActivity extends Activity {
 
         private void solarPath(Canvas c, ZonedDateTime now) {
             int[] solar=solarMinutes(now.toLocalDate());
-            float left=320, right=601, bottom=493, height=67;
-            text(c,"Sun path",320,391,21,SECONDARY,regular);
+            float left=286, right=601, bottom=586, height=153;
+            text(c,"Sun path",286,391,21,SECONDARY,regular);
             Path curve=new Path(); curve.moveTo(left,bottom);
             for(int i=1;i<=40;i++) {
                 float t=i/40f;
@@ -678,26 +679,26 @@ public final class DashboardActivity extends Activity {
                 float t=(minute-solar[0])/(float)(solar[1]-solar[0]);
                 paint.setColor(WARNING); c.drawCircle(left+(right-left)*t,bottom-height*(float)Math.sin(Math.PI*t),5,paint);
             }
-            icon(c,"sunrise",left,506,18,MUTED);
-            text(c,hhmm(solar[0]),left+24,522,19,WHITE,mono);
-            icon(c,"sunset",right-83,506,18,MUTED);
-            text(c,hhmm(solar[1]),right-59,522,19,WHITE,mono);
+            icon(c,"sunrise",left,600,20,MUTED);
+            text(c,hhmm(solar[0]),left+26,617,21,WHITE,mono);
+            icon(c,"sunset",right-90,600,20,MUTED);
+            text(c,hhmm(solar[1]),right-64,617,21,WHITE,mono);
         }
 
         private void weatherPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean recent) {
-            line(c,299,365,299,540,BORDER);
+            line(c,265,365,265,653,BORDER);
             if(recent && current.has("temperature_2m") && !current.isNull("temperature_2m")) {
                 text(c,Math.round(current.optDouble("temperature_2m"))+"°C",32,416,54,WHITE,semibold);
-                fit(c,weatherDescription(current.optInt("weather_code",-1)),32,449,22,250,WHITE,regular);
+                fit(c,weatherDescription(current.optInt("weather_code",-1)),32,449,22,215,WHITE,regular);
                 String humidity=current.isNull("relative_humidity_2m")?"--":Math.round(current.optDouble("relative_humidity_2m"))+"%";
-                fit(c,"Humidity "+humidity,32,484,21,250,SECONDARY,regular);
-                fit(c,"Rain "+rainChance(now),32,514,21,250,SECONDARY,regular);
-            } else fit(c,"Weather unavailable",32,416,25,250,MUTED,regular);
+                fit(c,"Humidity "+humidity,32,484,21,215,SECONDARY,regular);
+                fit(c,"Rain "+rainChance(now),32,514,21,215,SECONDARY,regular);
+            } else fit(c,"Weather unavailable",32,416,25,215,MUTED,regular);
             solarPath(c,now);
         }
 
         private void windRose(Canvas c, ZonedDateTime now, double degrees) {
-            float cx=848,cy=512,r=27;
+            float cx=770,cy=578,r=53;
             int[] frequency=new int[8];
             try {
                 JSONObject hourly=weather.getJSONObject("hourly");
@@ -709,6 +710,7 @@ public final class DashboardActivity extends Activity {
             } catch(Exception ignored) { }
             int max=0; for(int count:frequency) max=Math.max(max,count);
             paint.setColor(BORDER); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.3f); c.drawCircle(cx,cy,r,paint);
+            paint.setColor(TRACK); c.drawCircle(cx,cy,r/3,paint); c.drawCircle(cx,cy,2*r/3,paint);
             for(int i=0;i<8;i++) {
                 double a=Math.toRadians(i*45-90);
                 line(c,cx,cy,cx+r*(float)Math.cos(a),cy+r*(float)Math.sin(a),TRACK);
@@ -734,7 +736,7 @@ public final class DashboardActivity extends Activity {
         }
 
         private void aqiPanel(Canvas c, JSONObject aq, JSONObject current, ZonedDateTime now, boolean airRecent, boolean weatherRecent) {
-            line(c,620,365,620,540,BORDER);
+            line(c,620,365,620,653,BORDER);
             text(c,"US AQI",642,387,21,SECONDARY,regular);
             if(airRecent && aq.has("us_aqi") && !aq.isNull("us_aqi")) {
                 int number=(int)Math.round(aq.optDouble("us_aqi"));
@@ -742,13 +744,14 @@ public final class DashboardActivity extends Activity {
                 text(c,String.valueOf(number),642,433,46,color,semibold);
                 fit(c,quality(number),642,457,20,258,color,regular);
             } else text(c,"Unavailable",642,433,25,MUTED,regular);
-            text(c,"Wind",642,493,20,SECONDARY,regular);
+            line(c,642,470,900,470,BORDER);
+            text(c,"Wind",642,496,20,SECONDARY,regular);
             if(weatherRecent && current.has("wind_direction_10m") && !current.isNull("wind_direction_10m") && !current.isNull("wind_speed_10m")) {
                 double degrees=current.optDouble("wind_direction_10m");
-                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),642,522,23,154,WHITE,medium);
+                fit(c,String.format(Locale.ENGLISH,"%s %.0f km/h",direction(degrees),current.optDouble("wind_speed_10m")),707,496,23,193,WHITE,medium);
                 windRose(c,now,degrees);
             } else {
-                fit(c,"Unavailable",642,522,20,154,MUTED,regular);
+                fit(c,"Unavailable",707,496,20,193,MUTED,regular);
                 windRose(c,now,Double.NaN);
             }
         }
@@ -839,9 +842,8 @@ public final class DashboardActivity extends Activity {
 
         private void dailySummary(Canvas c) {
             int completed=PomodoroTimer.completedToday(getContext());
-            text(c,"Daily focus",32,600,22,SECONDARY,regular);
-            text(c,completed+" / 8 sessions",32,634,30,WHITE,medium);
-            for(int i=0;i<8;i++) fill(c,340+i*70,612,402+i*70,620,i<completed?INFO:LAYER);
+            text(c,"Daily focus · "+completed+" / 8 sessions",193,285,20,SECONDARY,medium);
+            for(int i=0;i<8;i++) fill(c,193+i*40,305,226+i*40,311,i<completed?INFO:LAYER);
         }
 
         private void aircraftOverlay(Canvas c) {
@@ -890,8 +892,6 @@ public final class DashboardActivity extends Activity {
             line(c,32,355,900,355,BORDER);
             weatherPanel(c,weatherNow,now,weatherRecent);
             aqiPanel(c,aq,weatherNow,now,airRecent,weatherRecent);
-            line(c,32,558,900,558,BORDER);
-            dailySummary(c);
             panchangaPanel(c,now);
             aircraftOverlay(c);
             if(accessibilityFocus!=View.NO_ID) {
