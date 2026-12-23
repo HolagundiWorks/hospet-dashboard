@@ -36,6 +36,16 @@ enum BreathingPattern {
         this.title=title; this.summary=summary; this.minutes=minutes; this.phases=phases;
     }
 
+    /** How to do it, shown before the exercise starts. */
+    String[] steps() {
+        if(this==FOCUS) return new String[]{"Sit upright and let your shoulders drop.",
+            "Breathe in through your nose for 4, then hold for 4.","Breathe out for 4, then hold for 4. Follow the dot."};
+        if(this==CALM) return new String[]{"Sit or lie comfortably.",
+            "Breathe in through your nose, then sip in a little more.","Let it all out slowly through your mouth."};
+        return new String[]{"Sit comfortably and keep your jaw loose.",
+            "Breathe in through your nose for 5.","Breathe out gently for 5. Follow the circle."};
+    }
+
     long cycleMillis() {
         long total=0;
         for(Phase phase:phases) total+=phase.seconds*1000L;

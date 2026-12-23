@@ -23,7 +23,8 @@ The second-by-second timings for the sigh are our choice; the articles give the 
 ## Design rules
 
 - The circle's size follows the breath, so the screen can be followed from the corner of the eye. The phase name and a countdown sit in the middle.
-- Three seconds to get ready, whole breaths only, tap to pause, and a pause when the screen loses focus.
+- One dial holds the three exercises as concentric rings: swipe to choose, tap to open.
+- Ten seconds of written instructions before starting (tap to skip), whole breaths only, tap to pause, and a pause when the screen loses focus.
 - A light tick at each change of phase, so the eyes can be closed.
 - The screen stays on only while a session is running.
 - Every session shows: breathe gently, stop if dizzy, never while driving. No forceful or rapid breathing is offered.

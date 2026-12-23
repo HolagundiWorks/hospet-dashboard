@@ -15,10 +15,12 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.RenderNode;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.ColorDrawable;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -519,6 +521,12 @@ public final class DashboardActivity extends Activity {
         private boolean skyVisible;
         private boolean glassTheme;
         private int animationDelay;
+        // Everything that holds still is kept as one GPU layer, so animation frames only draw what moves.
+        private RenderNode still;
+        private boolean stillDirty=true;
+        private Runnable sunLayer;
+        private Canvas frame;
+        private final Runnable nextFrame=() -> super.invalidate();
         private final GlassDashboardTheme glass=new GlassDashboardTheme();
         private final Paint moonPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Typeface regular = plex(400);
@@ -993,6 +1001,11 @@ public final class DashboardActivity extends Activity {
             return "--";
         }
 
+        @Override public void invalidate() {
+            stillDirty=true;
+            super.invalidate();
+        }
+
         private void solarPath(Canvas c, ZonedDateTime now,JSONObject currentWeather,boolean weatherRecent) {
             clearSky(c,32,395,608,634);
             int[] solar=solarMinutes(now.toLocalDate());
@@ -1006,8 +1019,14 @@ public final class DashboardActivity extends Activity {
             double windDirection=windDirection(currentWeather,weatherRecent);
             double windSpeed=weatherRecent?currentWeather.optDouble("wind_speed_10m"):Double.NaN;
             double windTemperature=weatherRecent?currentWeather.optDouble("temperature_2m"):Double.NaN;
-            sunDiagram.draw(c,minute,windDirection,windSpeed,windTemperature,android.os.SystemClock.elapsedRealtime());
-            if(Double.isFinite(windDirection)&&Double.isFinite(windSpeed)&&windSpeed>0) animationDelay=60;
+            // Only the airflow and what sits above it are drawn each frame, on top of the still layer.
+            boolean windy=Double.isFinite(windDirection)&&Double.isFinite(windSpeed)&&windSpeed>0;
+            int shownMinute=minute;
+            sunDiagram.drawScene(c,minute);
+            sunLayer=() -> {
+                sunDiagram.drawMoving(frame,shownMinute,windDirection,windSpeed,windTemperature,android.os.SystemClock.elapsedRealtime());
+                if(windy) animationDelay=60;
+            };
             String wind=Double.isFinite(windDirection)&&Double.isFinite(windSpeed)
                 ? (windSpeed==0?"Calm":String.format(Locale.ENGLISH,"From %s · %.0f km/h",direction(windDirection),windSpeed))
                 : "Wind unavailable";
@@ -1243,6 +1262,27 @@ public final class DashboardActivity extends Activity {
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
             animationDelay=0;
+            if(Build.VERSION.SDK_INT>=29 && c.isHardwareAccelerated()) {
+                if(still==null) {
+                    still=new RenderNode("Dashboard");
+                    still.setUseCompositingLayer(true,null);
+                }
+                if(stillDirty || !still.hasDisplayList() || still.getWidth()!=getWidth() || still.getHeight()!=getHeight()) {
+                    still.setPosition(0,0,getWidth(),getHeight());
+                    Canvas recording=still.beginRecording();
+                    drawStill(recording);
+                    still.endRecording();
+                    stillDirty=false;
+                }
+                c.drawRenderNode(still);
+            } else drawStill(c);
+            drawMoving(c);
+            removeCallbacks(nextFrame);
+            if(animationDelay>0 && isShown() && ((android.os.PowerManager)getSystemService(POWER_SERVICE)).isInteractive())
+                postDelayed(nextFrame,animationDelay);
+        }
+
+        private void drawStill(Canvas c) {
             c.save(); c.translate(offsetX(),offsetY()); c.scale(scale(),scale());
             ZonedDateTime now=ZonedDateTime.now(HOSPET);
             JSONObject weatherNow=current(weather), aq=current(air);
@@ -1273,6 +1313,12 @@ public final class DashboardActivity extends Activity {
             if(!glassTheme) line(c,620,365,620,653,BORDER);
             todayPanel(c,now);
             panchangaPanel(c,now);
+            c.restore();
+        }
+
+        private void drawMoving(Canvas c) {
+            c.save(); c.translate(offsetX(),offsetY()); c.scale(scale(),scale());
+            if(sunLayer!=null) { frame=c; sunLayer.run(); }
             aircraftOverlay(c);
             if((accessibilityFocus==HYDRATION_CONTROL || accessibilityFocus==WELLNESS_CONTROL) &&
                 controlBounds(accessibilityFocus).isEmpty()) accessibilityFocus=View.NO_ID;
@@ -1281,8 +1327,6 @@ public final class DashboardActivity extends Activity {
                 c.drawRect(controlBounds(accessibilityFocus),paint); paint.setStyle(Paint.Style.FILL);
             }
             c.restore();
-            if(animationDelay>0 && isShown() && ((android.os.PowerManager)getSystemService(POWER_SERVICE)).isInteractive())
-                postInvalidateDelayed(animationDelay);
         }
 
     }

@@ -76,7 +76,8 @@ final class SunPathDiagram {
         return String.format(java.util.Locale.ENGLISH,"Az %d° · El %d°",Math.round(azimuth)%360,Math.round(sun.altitude()));
     }
 
-    void draw(Canvas canvas,int minute,double windFromDegrees,double windSpeed,double temperature,long elapsedMillis) {
+    /** The parts that hold still: trajectory, ground, shadows and building. Draw this first, then drawMoving. */
+    void drawScene(Canvas canvas,int minute) {
         int index=minute-sunrise;
         boolean daylight=index>=0 && index<sunDirections.length && minute<sunset;
         night=!daylight;
@@ -99,6 +100,15 @@ final class SunPathDiagram {
         windows(canvas);
         block(canvas,BUILDINGS[3]);
         for(double e=.8;e<2.2;e+=.27) line(canvas,e,-.95,2.56,e,.25,2.56,night?0xff697077:0xffc6c6c6,0.8f);
+        canvas.restore();
+    }
+
+    /** The airflow, and the compass letters and sun that sit above it. */
+    void drawMoving(Canvas canvas,int minute,double windFromDegrees,double windSpeed,double temperature,long elapsedMillis) {
+        int index=minute-sunrise;
+        boolean daylight=index>=0 && index<sunDirections.length && minute<sunset;
+        night=!daylight;
+        canvas.save(); canvas.clipRect(32,395,608,634);
         if(Double.isFinite(windFromDegrees) && Double.isFinite(windSpeed) && windSpeed>0) {
             // Composite the entire airflow layer at 50% opacity, including intersections and heads.
             canvas.saveLayerAlpha(32,395,608,634,128);

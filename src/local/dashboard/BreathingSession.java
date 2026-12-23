@@ -18,7 +18,7 @@ import java.util.Locale;
 /** The full-screen animated guide for one breathing exercise. */
 final class BreathingSession extends View {
     private static final int WHITE=0xfff4f4f4, SECONDARY=0xffc1c7cd, MUTED=0xffa2a9b0, BORDER=0xff4d5358;
-    private static final long LEAD_IN=3000;
+    private static final long LEAD_IN=10_000;
 
     private final BreathingPattern pattern;
     private final int accent;
@@ -53,9 +53,10 @@ final class BreathingSession extends View {
         this.pattern=pattern;
         accent=pattern==BreathingPattern.FOCUS?0xff4589ff:pattern==BreathingPattern.CALM?0xff6fdc8c:0xff33b1ff;
         regular=face(400); semibold=face(600);
-        setContentDescription(pattern.title+" breathing. Tap to pause or resume.");
+        setContentDescription(pattern.title+" breathing. "+String.join(" ",pattern.steps())+" Starts in ten seconds; tap to start now, then tap to pause or resume.");
         setOnClickListener(v->{
-            if(running) pause();
+            if(running && elapsed()<LEAD_IN) { banked=LEAD_IN; startedAt=SystemClock.elapsedRealtime(); invalidate(); }
+            else if(running) pause();
             else {
                 if(elapsed()>=pattern.sessionMillis()+LEAD_IN) { banked=0; announced=-1; }
                 resume();
@@ -103,20 +104,21 @@ final class BreathingSession extends View {
         long time=elapsed()-LEAD_IN,length=pattern.sessionMillis();
         boolean done=time>=length;
         if(done && running) { banked=length+LEAD_IN; running=false; setKeepScreenOn(false); }
-        BreathingPattern.Moment now=pattern.at(done||time<0?0:time);
-        float level=done||time<0?0:now.level;
+        BreathingPattern.Moment now=pattern.at(done?0:time);
+        float level=done?0:now.level;
         float radius=smallest+(largest-smallest)*level;
 
+        if(time<0) { instructions(canvas,x,time); return; }
         circle(canvas,x,y,largest,BORDER,255,false);
         circle(canvas,x,y,smallest,BORDER,255,false);
         // Soft rings trail the breath so that the direction of travel can be seen.
         for(int ring=3;ring>0;ring--) circle(canvas,x,y,radius+dp(7)*ring*level,accent,22,true);
         circle(canvas,x,y,radius,accent,70,true);
         circle(canvas,x,y,radius,accent,255,false);
-        if(pattern==BreathingPattern.FOCUS) box(canvas,x,y,largest+dp(20),time<0||done?null:now);
+        if(pattern==BreathingPattern.FOCUS) box(canvas,x,y,largest+dp(20),done?null:now);
 
-        String label=done?"Well done":time<0?"Get ready":now.phase<pattern.phases.length?pattern.phases[now.phase].label:"";
-        String count=done?"":String.valueOf(time<0?(-time+999)/1000:now.secondsLeft);
+        String label=done?"Well done":pattern.phases[now.phase].label;
+        String count=done?"":String.valueOf(now.secondsLeft);
         text(canvas,label,x,y-dp(2),Type.TITLE,WHITE,semibold);
         text(canvas,count,x,y+dp(28),Type.HEADLINE,WHITE,regular);
 
@@ -129,14 +131,26 @@ final class BreathingSession extends View {
         text(canvas,"Breathe gently. Stop if you feel dizzy, and never practise while driving.",x,getHeight()-dp(10),Type.CAPTION,MUTED,regular);
 
         if(running) {
-            int key=time<0?-1:(int)(time/pattern.cycleMillis())*pattern.phases.length+now.phase;
-            if(key!=announced && time>=0) {
+            int key=(int)(time/pattern.cycleMillis())*pattern.phases.length+now.phase;
+            if(key!=announced) {
                 announced=key;
                 performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                 announceForAccessibility(label);
             }
             postInvalidateOnAnimation();
         }
+    }
+
+    /** Shown during the lead-in: what to do, and how long until it starts. */
+    private void instructions(Canvas canvas,float x,long time) {
+        float y=getHeight()*.22f;
+        text(canvas,pattern.title+" · "+pattern.minutes+" min",x,y,Type.HEADLINE,accent,semibold);
+        String[] steps=pattern.steps();
+        for(int i=0;i<steps.length;i++) text(canvas,steps[i],x,y+dp(48)+i*dp(36),Type.TITLE,WHITE,regular);
+        text(canvas,running?"Starting in "+(-time+999)/1000+" · tap to start now":"Paused · tap to continue",
+            x,y+dp(176),Type.BODY,SECONDARY,semibold);
+        text(canvas,"Breathe gently. Stop if you feel dizzy, and never practise while driving.",x,getHeight()-dp(10),Type.CAPTION,MUTED,regular);
+        if(running) postInvalidateOnAnimation();
     }
 
     /** Box breathing: a dot walks one side of the square for each four-second phase. */
