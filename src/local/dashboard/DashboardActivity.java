@@ -71,6 +71,7 @@ public final class DashboardActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private DashboardView dashboard;
     private PersonalDashboardView planScreen,healthScreen;
+    private NotesView notesScreen;
     private LauncherPanel launcherPanel;
     private MoonDisplay moon;
     private ConstellationSky sky;
@@ -142,7 +143,8 @@ public final class DashboardActivity extends Activity {
         planScreen=new PersonalDashboardView(this,PersonalDashboardView.Page.PLAN);
         healthScreen=new PersonalDashboardView(this,PersonalDashboardView.Page.HEALTH);
         flights = new FlightTracker(this, dashboard::invalidate);
-        launcherPanel = new LauncherPanel(this,dashboard,planScreen,healthScreen,new CalculatorView(this),this::showDashboardSettings);
+        notesScreen=new NotesView(this);
+        launcherPanel = new LauncherPanel(this,dashboard,planScreen,healthScreen,new CalculatorView(this),notesScreen,this::showDashboardSettings);
         setContentView(launcherPanel);
         immersive();
     }
@@ -158,7 +160,7 @@ public final class DashboardActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if(launcherPanel!=null && !launcherPanel.closeDrawer()) launcherPanel.showHome();
+        if(launcherPanel!=null && !launcherPanel.closeDrawer() && !(notesScreen.isShown() && notesScreen.back())) launcherPanel.showHome();
     }
 
     @Override protected void onStart() {

@@ -4,7 +4,7 @@ Your day, by the sky.
 
 A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface uses a black background, IBM Plex typography and Carbon icons and colors. It displays local time, weather including forecast daily high and low, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
 
-The launcher rail switches between four screens. **Home** is the ambient dashboard. **Plan** holds a one-line briefing, the daily focus timer, a task list, follow-ups, and site visits and meetings with a next-event countdown. **Health** holds hydration, ambient sounds for meditation, work and relaxing (three generated on the phone and three [recordings](assets/Sounds-LICENSE.md); swipe the dial to choose, tap to play), individually enabled exercise and break reminders (stretch at 10:15, 14:15 and 18:15, walk at 12:15 and 17:15, and screen breaks every two hours from 9:20 to 19:20), and three animated [breathing exercises](docs/breathing-case-study.md) for focus, calming down and everyday practice. **Archi Calc** is the architect's calculator. Personal information is stored on the phone; no online calendar account is needed.
+The launcher rail switches between five screens. **Home** is the ambient dashboard. **Plan** holds a one-line briefing, the daily focus timer, a task list, follow-ups, and site visits and meetings with a next-event countdown. **Health** holds hydration, looping [music](assets/Sounds-LICENSE.md) for work, jazz and meditation (swipe the dial to choose, tap to play), individually enabled exercise and break reminders (stretch at 10:15, 14:15 and 18:15, walk at 12:15 and 17:15, and screen breaks every two hours from 9:20 to 19:20), and three animated [breathing exercises](docs/breathing-case-study.md) for focus, calming down and everyday practice. **Archi Calc** is the architect's calculator. **Notes** holds blank notes, site measurements (nos × length × breadth × height, totalled as count, running length, area or volume, in metric or imperial per note) and selection lists. Personal information is stored on the phone; no online calendar account is needed.
 
 After nautical twilight, the night-sky glass theme highlights the local constellation stick figures through translucent, borderless, monochrome Carbon cards. On Android 12 and later, the sky is lightly softened beneath the cards, and text has a dark contrast halo for readability. The original theme is available from Dashboard settings and places constellation lines at 10% opacity in empty spaces around text and diagrams. Positions are calculated from J2000 catalog coordinates, the current time and Hospet's latitude and longitude. Only stars and lines above the local horizon are drawn. The view is north-up and stereographic, and the display clips the lowest sky near its edges. Actual visibility also depends on local observing conditions.
 
@@ -69,12 +69,12 @@ New-Item -ItemType Directory -Force out/flight-test | Out-Null
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.TimerDialTest
 & "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/BreathingPattern.java tests/BreathingPatternTest.java
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.BreathingPatternTest
-& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/AmbientSynth.java tests/AmbientSynthTest.java
-& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.AmbientSynthTest
 & "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/BuildingWindFlow.java tests/BuildingWindFlowTest.java
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.BuildingWindFlowTest
 & "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/HydrationSchedule.java tests/HydrationScheduleTest.java
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.HydrationScheduleTest
 & "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/HydrationSchedule.java src/local/dashboard/WellnessSchedule.java tests/WellnessScheduleTest.java
 & "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.WellnessScheduleTest
+& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/ArchiCalc.java src/local/dashboard/Measurement.java tests/MeasurementTest.java
+& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.MeasurementTest
 ```

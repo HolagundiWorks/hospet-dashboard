@@ -37,18 +37,18 @@ final class LauncherPanel extends FrameLayout {
     private final LinearLayout railApps;
     private final View dashboard;
     private final View[] pages;
-    private final ImageView[] pageButtons=new ImageView[4];
+    private final ImageView[] pageButtons=new ImageView[5];
     private final Typeface font;
     private final ColorMatrixColorFilter monochrome;
     private final List<ResolveInfo> apps = new ArrayList<>();
     private FrameLayout drawer;
     private LinearLayout drawerApps;
 
-    LauncherPanel(Activity activity, View dashboard, PersonalDashboardView plan, PersonalDashboardView health, View calculator, Runnable dashboardSettings) {
+    LauncherPanel(Activity activity, View dashboard, PersonalDashboardView plan, PersonalDashboardView health, View calculator, NotesView notes, Runnable dashboardSettings) {
         super(activity);
         this.activity = activity;
         this.dashboard=dashboard;
-        pages=new View[]{dashboard,plan,health,calculator};
+        pages=new View[]{dashboard,plan,health,calculator,notes};
         packages = activity.getPackageManager();
         font = new Typeface.Builder(activity.getAssets(), "IBMPlexSans.ttf")
             .setFontVariationSettings("'wght' 500").build();
@@ -79,8 +79,8 @@ final class LauncherPanel extends FrameLayout {
         railArea.addView(sectionDivider, sectionParams);
         rail = column();
         rail.setPadding(0, dp(5), 0, dp(5));
-        String[] icons={"carbon_home","plan_checklist","carbon_health","carbon_calculator"};
-        String[] names={"Home","Plan","Health","Archi Calc"};
+        String[] icons={"carbon_home","plan_checklist","carbon_health","carbon_calculator","ic_note"};
+        String[] names={"Home","Plan","Health","Archi Calc","Notes"};
         for(int i=0;i<pages.length;i++) {
             final int index=i;
             pageButtons[i]=railIcon(icons[i]);

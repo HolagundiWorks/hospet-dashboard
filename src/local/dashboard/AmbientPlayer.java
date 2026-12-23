@@ -4,9 +4,7 @@ import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
-import android.media.AudioFormat;
 import android.media.AudioManager;
-import android.media.AudioTrack;
 import android.media.MediaPlayer;
 import android.media.VolumeShaper;
 import android.os.Handler;
@@ -14,10 +12,19 @@ import android.os.Looper;
 import android.util.Log;
 import java.io.IOException;
 
-/** Plays one ambient sound at a time. It belongs to the app, so it carries on between screens. */
+/** Plays one music track at a time, on repeat. It belongs to the app, so it carries on between screens. */
 final class AmbientPlayer {
-    private static AmbientSynth.Mode playing;
-    private static Thread thread;
+    /** The tracks, in pairs: work, jazz, meditation. All are by Kevin MacLeod; see assets/Sounds-LICENSE.md. */
+    enum Track {
+        DREAMER("Work · Dreamer","Dreamer","music-dreamer.mp3"), FRETLESS("Work · Fretless","Fretless","music-fretless.mp3"),
+        LOBBY("Jazz · Lobby Time","Lobby Time","music-lobby.mp3"), BOSSA("Jazz · Bossa","Bossa Antigua","music-bossa.mp3"),
+        PIANO("Meditate · Piano","Meditation Impromptu 01","music-impromptu.mp3"),
+        CALM("Meditate · Calm","Deliberate Thought","music-thought.mp3");
+        final String title,piece,file;
+        Track(String title,String piece,String file) { this.title=title; this.piece=piece; this.file=file; }
+    }
+
+    private static Track playing;
     private static MediaPlayer recording;
     private static AudioManager audio;
     private static AudioFocusRequest focus;
@@ -25,13 +32,13 @@ final class AmbientPlayer {
 
     private AmbientPlayer() { }
 
-    /** The sound now playing, or null. */
-    static AmbientSynth.Mode playing() { return playing; }
+    /** The track now playing, or null. */
+    static Track playing() { return playing; }
 
     /** Told when something else, such as a call or another player, stops the sound. */
     static void onStopped(Runnable changed) { listener=changed; }
 
-    static void play(Context context,AmbientSynth.Mode mode) {
+    static void play(Context context,Track track) {
         stop();
         AudioAttributes attributes=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
@@ -44,8 +51,8 @@ final class AmbientPlayer {
                 }
             },new Handler(Looper.getMainLooper())).build();
         if(audio.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return;
-        playing=mode;
-        if(mode.file==null) generate(mode,attributes); else loop(context,mode.file,attributes);
+        playing=track;
+        loop(context,track.file,attributes);
     }
 
     private static void loop(Context context,String file,AudioAttributes attributes) {
@@ -59,7 +66,7 @@ final class AmbientPlayer {
             Log.w("AmbientPlayer","Could not open "+file,error);
             player.release(); stop(); return;
         }
-        // The same gentle start as the generated sounds.
+        // Start gently.
         VolumeShaper fade=player.createVolumeShaper(new VolumeShaper.Configuration.Builder()
             .setDuration(1500).setCurve(new float[]{0,1},new float[]{0,1}).build());
         player.start();
@@ -67,28 +74,7 @@ final class AmbientPlayer {
         recording=player;
     }
 
-    private static void generate(AmbientSynth.Mode mode,AudioAttributes attributes) {
-        AudioFormat format=new AudioFormat.Builder().setSampleRate(AmbientSynth.RATE)
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build();
-        int size=Math.max(AudioTrack.getMinBufferSize(AmbientSynth.RATE,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT),
-            AmbientSynth.RATE);
-        AudioTrack track=new AudioTrack.Builder().setAudioAttributes(attributes).setAudioFormat(format)
-            .setBufferSizeInBytes(size).build();
-        AmbientSynth synth=new AmbientSynth(mode,System.nanoTime());
-        thread=new Thread(()->{
-            short[] chunk=new short[AmbientSynth.RATE/10];
-            track.play();
-            while(!Thread.currentThread().isInterrupted()) {
-                synth.fill(chunk);
-                if(track.write(chunk,0,chunk.length)<0) break;
-            }
-            track.pause(); track.flush(); track.release();
-        },"ambient");
-        thread.start();
-    }
-
     static void stop() {
-        if(thread!=null) { thread.interrupt(); thread=null; }
         if(recording!=null) { recording.release(); recording=null; }
         if(audio!=null && focus!=null) audio.abandonAudioFocusRequest(focus);
         focus=null; playing=null;
