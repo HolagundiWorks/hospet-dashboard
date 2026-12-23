@@ -82,6 +82,8 @@ final class SendToPc {
     private final TextView status;
     private final LinearLayout devices;
     private final Set<String> shown=new HashSet<>();
+    /** A computer was chosen, so those that answer later are not offered. */
+    private boolean chosen;
     private volatile boolean closed;
     private volatile HttpURLConnection active;
 
@@ -140,7 +142,7 @@ final class SendToPc {
     // Finding the computer
 
     private void search() {
-        shown.clear(); devices.removeAllViews();
+        chosen=false; shown.clear(); devices.removeAllViews();
         String own=ownAddress();
         if(own==null) { say("This phone is not on Wi-Fi.",Md.ERROR); again(); return; }
         say("Looking for ARLU Receive on this Wi-Fi…",Md.ON_SURFACE);
@@ -176,11 +178,11 @@ final class SendToPc {
     }
 
     private void show(Device device) {
-        if(closed || !shown.add(device.fingerprint)) return;
+        if(closed || chosen || !shown.add(device.fingerprint)) return;
         status.setText("Choose the computer:");
         boolean known=memory.getStringSet("known",Collections.emptySet()).contains(device.fingerprint);
         choice(device.name+"  ·  "+device.address+(known?"  ·  used before":""),known?Popup.FILLED:Popup.TONAL,()->{
-            devices.removeAllViews();
+            chosen=true; devices.removeAllViews();
             work.execute(()->send(device));
         });
     }

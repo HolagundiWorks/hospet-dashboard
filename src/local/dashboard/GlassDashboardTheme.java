@@ -12,13 +12,13 @@ import java.time.Instant;
 final class GlassDashboardTheme {
     private static final int WIDTH=1440, HEIGHT=746;
     static final float RADIUS=7f;  // Md.CORNER in the 1440x746 design.
+    // The title bar lies over the top, down to 94.
     // Md's grid in this canvas's units: 22 from the edge, 15 between cards, three equal columns beside the Panchanga.
     static final RectF[] CARDS={
-        new RectF(22,22,920,94), new RectF(935,22,1425,172),
         new RectF(22,109,311,375), new RectF(326,109,615,375),
         new RectF(631,109,920,375),
         new RectF(22,390,615,724), new RectF(631,390,920,724),
-        new RectF(935,187,1425,724)
+        new RectF(935,109,1425,724)
     };
     private static final int CARD=(Md.CONTAINER&0x00ffffff)|0xd9000000;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);

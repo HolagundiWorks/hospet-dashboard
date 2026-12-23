@@ -3,6 +3,7 @@ package local.dashboard;
 import android.content.Context;
 import android.content.SharedPreferences;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -25,27 +26,37 @@ final class PersonalData {
         Entry(String id,String text,long time) { this.id=id; this.text=text; this.time=time; }
     }
 
+    /** The entries as stored. Text that cannot be read at all is set aside rather than written over. */
+    private JSONArray stored(String key) {
+        String text=data.getString(key,"[]");
+        try { return new JSONArray(text); }
+        catch(JSONException error) {
+            data.edit().putString(key+"-damaged",text).remove(key).apply();
+            return new JSONArray();
+        }
+    }
+
     private List<Entry> entries(String key) {
         List<Entry> result=new ArrayList<>();
-        try {
-            JSONArray array=new JSONArray(data.getString(key,"[]"));
-            for(int i=0;i<array.length();i++) {
-                JSONObject item=array.getJSONObject(i);
-                result.add(new Entry(item.getString("id"),item.getString("text"),item.getLong("time")));
-            }
-        } catch(Exception ignored) { }
+        JSONArray array=stored(key);
+        // One damaged entry is passed over; it stays in the store and hides no other.
+        for(int i=0;i<array.length();i++) try {
+            JSONObject item=array.getJSONObject(i);
+            result.add(new Entry(item.getString("id"),item.getString("text"),item.getLong("time")));
+        } catch(JSONException ignored) { }
         return result;
     }
 
     private synchronized void save(String key,String id,String text,long time) {
-        List<Entry> entries=entries(key);
-        if(id!=null) entries.removeIf(entry->entry.id.equals(id));
-        if(text!=null) entries.add(new Entry(id==null?UUID.randomUUID().toString():id,text,time));
-        JSONArray array=new JSONArray();
-        for(Entry entry:entries) try {
-            array.put(new JSONObject().put("id",entry.id).put("text",entry.text).put("time",entry.time));
-        } catch(Exception ignored) { }
-        data.edit().putString(key,array.toString()).apply();
+        JSONArray old=stored(key),kept=new JSONArray();
+        try {
+            for(int i=0;i<old.length();i++) {
+                JSONObject item=old.optJSONObject(i);
+                if(id==null || item==null || !id.equals(item.optString("id"))) kept.put(old.get(i));
+            }
+            if(text!=null) kept.put(new JSONObject().put("id",id==null?UUID.randomUUID().toString():id).put("text",text).put("time",time));
+        } catch(JSONException error) { android.util.Log.w("PersonalData","Could not save",error); return; }
+        data.edit().putString(key,kept.toString()).apply();
     }
 
     List<Entry> appointments() {

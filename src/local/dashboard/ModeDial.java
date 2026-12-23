@@ -62,6 +62,9 @@ final class ModeDial extends View {
         invalidate();
     }
 
+    /** Shows a choice that was made elsewhere, without acting on it. */
+    void choose(int index) { selected=Math.floorMod(index,count); data.edit().putInt(key,selected).apply(); refresh(); }
+
     private void select(int index) {
         selected=Math.floorMod(index,count);
         data.edit().putInt(key,selected).apply();

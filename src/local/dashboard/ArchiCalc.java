@@ -131,13 +131,16 @@ final class ArchiCalc {
 
     /** Decimal feet as feet and inches, to the nearest sixteenth of an inch. */
     static String feetAndInches(BigDecimal feet) {
-        long steps=feet.abs().multiply(BigDecimal.valueOf(192)).setScale(0,RoundingMode.HALF_UP).longValueExact();
-        long whole=steps/192, inches=steps%192/16, numerator=steps%16, denominator=16;
+        // Any size: a slip of the finger can make a very long number, and it has to be shown to be put right.
+        java.math.BigInteger[] parts=feet.abs().multiply(BigDecimal.valueOf(192)).setScale(0,RoundingMode.HALF_UP).toBigInteger()
+            .divideAndRemainder(java.math.BigInteger.valueOf(192));
+        java.math.BigInteger whole=parts[0];
+        long steps=parts[1].longValue(), inches=steps/16, numerator=steps%16, denominator=16;
         String text=String.valueOf(inches);
         if(numerator!=0) {
             while(numerator%2==0) { numerator/=2; denominator/=2; }
             text=(inches==0?"":inches+" ")+numerator+"/"+denominator;
         }
-        return (feet.signum()<0 && steps!=0?"-":"")+String.format(Locale.US,"%,d",whole)+"' "+text+"\"";
+        return (feet.signum()<0 && (steps!=0 || whole.signum()!=0)?"-":"")+String.format(Locale.US,"%,d",whole)+"' "+text+"\"";
     }
 }

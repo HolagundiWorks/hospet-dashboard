@@ -8,18 +8,29 @@ A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. 
 
 The launcher rail switches between six screens. **Backup**, **About** and the preferences are behind the settings icon at its foot.
 
-- **Home** is the ambient dashboard. Its Today card shows the next appointment, tasks, focus and water, and opens Plan when tapped.
-- **Plan** holds a one-line briefing, the daily focus timer, tasks, follow-ups, and site visits and meetings with a next-event countdown.
+- **Home** is the ambient dashboard: time, air quality, weather, sun path and wind, Panchānga, and the daily focus timer.
+- **Plan** holds tasks, follow-ups, and site visits and meetings with a next-event countdown.
 - **Health** holds hydration, looping [music](assets/Sounds-LICENSE.md) for work, jazz and meditation (swipe the dial to choose, tap to play), three animated [breathing exercises](docs/breathing-case-study.md) for focus, calming down and everyday practice, and individually enabled reminders: stretch at 10:15, 14:15 and 18:15, walk at 12:15 and 17:15, and screen breaks every two hours from 9:20 to 19:20.
 - **Archi Calc** is the architect's calculator.
 - **Notes** holds blank notes, site measurements and selection lists, each of which can be saved as a PDF. A site measurement multiplies nos × length × breadth × height and totals the rows as count, running length, area or volume, in metric or imperial per note.
-- **Apps** lists the phone's other apps.
+- **Apps** holds ARLU's further tools and lists the phone's other apps.
+- **Site FSI**, in Apps, takes the front road, site width and depth and any left, rear and right roads, and shows FAR, ground cover, setbacks and building lines for one house up to 10 m high in 13 Karnataka cities, with the plot drawn to scale. The tables come from [BYLO Calc](https://github.com/HolagundiWorks/BYLO); `tests/fsi-cases.csv` holds its answers for comparison. Side roads change the figures for Hospet and Kalaburagi, whose rules cover them, and are marked for confirmation elsewhere. Results are preliminary.
 
 Personal information is stored on the phone; no online calendar account is needed.
 
 ## Keyboard
 
 Text is typed on ARLU's own keyboard, which parts into two halves in landscape, one under each thumb. Android can also offer it to other apps as **ARLU keyboard**, once it is turned on in the phone's keyboard settings. It stores nothing.
+
+## Voice
+
+Press the **ARLU button** at the foot of the rail, then say a command. The microphone is on only while the panel is open. Speech is turned into words on the phone by [Vosk](https://alphacephei.com/vosk/) with its small Indian English model; no sound is stored or sent.
+
+- Screens: "open Plan", "open Notes", "open calculator", "go home"
+- Entries: "add task call the plumber", "add follow-up tile samples", "add site visit at the temple", "new note the slab is wet", "new site measurement". A plan entry opens for checking and is stored by **Save**. A note opens already stored.
+- Actions: "start focus", "pause focus", "add a glass of water", "start breathing", "play jazz", "stop music"
+
+**Dictate**, in a blank note, adds any number of spoken sentences. The commands are listed in `VoiceCommand.java`.
 
 ## Backup and Send to PC
 
@@ -49,7 +60,7 @@ The result, in metric and imperial, sits at the left above the tape, which keeps
 
 ## Build on Windows
 
-The build also needs the Material Components and AndroidX libraries in `tools\libs`. `libs.txt` lists each file, its size and the address it comes from (Google's Maven repository and Maven Central; mostly Apache 2.0). `tools` is not committed, so a fresh clone has to download them first.
+The build also needs the Material Components and AndroidX libraries in `tools\libs`. `libs.txt` lists each file, its size and the address it comes from (Google's Maven repository and Maven Central; mostly Apache 2.0). `tools` is not committed, so a fresh clone has to download them first. Voice also needs [vosk-model-small-en-in-0.4.zip](https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip) (Apache 2.0), with the contents of its folder unpacked into `tools\voice\assets\voice-model`.
 
 The project builds directly with the Android SDK and Java 17. Place a JDK 17 distribution and the Android SDK command-line build components in the following local directories:
 
@@ -73,11 +84,11 @@ Install the APK using Android Debug Bridge:
 adb install -r ARLU.apk
 ```
 
-Select **ARLU** as the default Home app in Android settings. Daily focus on the Plan screen is the circular Pomodoro timer with an eight-part ring inside it that fills as focus sessions finish, with the count under the time. Drag the outer focus ring clockwise to set a duration between zero and sixty minutes. Tap the time to start or pause, and double-tap it to reset to the selected duration. Changing the ring pauses the timer and prepares the selected duration.
+Select **ARLU** as the default Home app in Android settings. Daily focus on the Home screen is the circular Pomodoro timer with an eight-part ring inside it that fills as focus sessions finish, with the count under the time. Drag the outer focus ring clockwise to set a duration between zero and sixty minutes. Tap the time to start or pause, and double-tap it to reset to the selected duration. Changing the ring pauses the timer and prepares the selected duration.
 
 The combined sun-path and wind diagram shows an illustrative architectural model, the calculated solar trajectory for Hospet, and animated three-dimensional streamlines around the walls and above the roofs. A small potential-flow solver uses the model's solid geometry and the reported incoming wind, with zero normal flow at the walls, roof and ground. A reduced-order wake model adds alternating, convecting eddies that expand and dissipate on the leeward side. This is an illustrative model of wake turbulence rather than a full viscous flow simulation. The airflow overlay is composited at 50% opacity. Arrows are blue below 25°C and red at 25°C or above, using the reported local air temperature. Drag the yellow sun across the dotted path to preview the corresponding time, azimuth, elevation and ground shadows. The model automatically uses dark materials and glowing windows after sunset, and returns to the light materials during daytime or a daytime preview. Tap the time label to return to the live sun, or the wind label to see its 24-hour wind rose. Tap the app-grid icon to open the drawer.
 
-The timer ring is blue for focus and green for breaks. The settings icon opens dashboard preferences for the completion chime, automatic night dimming, night brightness, hydration, the night sky and aircraft display. The hydration reminder plays a gentle chime every 30 minutes from 8 AM to 8 PM IST, including both endpoints. A small "Drink water · +1 glass" prompt appears in the header for five minutes. Tapping it logs one glass and clears the reminder. Additional glasses are logged on the Health screen. The daily goal defaults to eight glasses and can be adjusted in settings. Counts are stored by Hospet date and the daily view resets at midnight IST. The reminder follows the phone's notification volume, silent mode and Do Not Disturb settings and is rescheduled after reboot. Panchānga shows the next two published events and an approximate Tithi ending when the sunrise Tithi matches the Matha's daily listing. Aircraft labels include reported altitude and heading or ground track when available.
+The timer ring is blue for focus and green for breaks. The settings icon opens dashboard preferences for the completion chime, automatic night dimming, night brightness, hydration, the night sky and aircraft display. The hydration reminder plays a gentle chime every 30 minutes from 8 AM to 8 PM IST, including both endpoints. A small "Drink water · +1 glass" prompt appears in the title bar of every screen for five minutes. Tapping it logs one glass and clears the reminder. Additional glasses are logged on the Health screen. The daily goal defaults to eight glasses and can be adjusted in settings. Counts are stored by Hospet date and the daily view resets at midnight IST. The reminder follows the phone's notification volume, silent mode and Do Not Disturb settings and is rescheduled after reboot. Panchānga shows the next two published events and an approximate Tithi ending when the sunrise Tithi matches the Matha's daily listing. Aircraft labels include reported altitude and heading or ground track when available.
 
 ## Data and assets
 
@@ -87,11 +98,12 @@ The timer ring is blue for focus and green for breaks. The settings icon opens d
 - [NASA Scientific Visualization Studio](https://svs.gsfc.nasa.gov/) supplies Moon imagery and metadata. The bundled metadata covers 2026 and 2027.
 - [D3-Celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn supplies the J2000 constellation line catalog. Its license is included in `assets/D3-Celestial-LICENSE.txt`.
 - [adsb.lol](https://www.adsb.lol/docs/open-data/api) supplies reported aircraft positions under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) data license. Coverage varies by receiver availability. The dashboard is intended for ambient viewing.
+- [Vosk](https://github.com/alphacep/vosk-api) (Apache 2.0) and [JNA](https://github.com/java-native-access/jna) (Apache 2.0 or LGPL 2.1) turn speech into words.
 - [Material Symbols](https://github.com/google/material-design-icons) icons (Apache 2.0) and [Google Sans Flex](assets/GoogleSansFlex-LICENSE.txt). Unused earlier fonts, such as IBM Plex, and Carbon licenses remain in `assets/`.
 
 ## Calculation checks
 
-The Java checks in [tests](tests) cover the calculator, measurements, briefing, timer dial, breathing patterns, hydration and wellness schedules, flight motion, sky projection and building airflow. They need no network connection or phone. Run `Build-Dashboard.ps1` first, then:
+The Java checks in [tests](tests) cover the calculator, measurements, spoken commands, site FSI, briefing, timer dial, breathing patterns, hydration and wellness schedules, flight motion, sky projection and building airflow. They need no network connection or phone. Run `Build-Dashboard.ps1` first, then:
 
 ```powershell
 $jdk = (Get-ChildItem tools/jdk -Directory | Select-Object -First 1).FullName

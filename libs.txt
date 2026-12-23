@@ -59,3 +59,5 @@ kotlin-stdlib-jdk8-1.6.21.jar	17772	https://repo1.maven.org/maven2/org/jetbrains
 kotlinx-coroutines-android-1.6.4.jar	19520	https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.6.4/kotlinx-coroutines-android-1.6.4.jar
 kotlinx-coroutines-core-jvm-1.6.4.jar	1476653	https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.6.4/kotlinx-coroutines-core-jvm-1.6.4.jar
 annotations-13.0.jar	17536	https://repo1.maven.org/maven2/org/jetbrains/annotations/13.0/annotations-13.0.jar
+vosk-android-0.3.75.aar	13472638	https://repo1.maven.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar
+jna-5.18.1.aar	522677	https://repo1.maven.org/maven2/net/java/dev/jna/jna/5.18.1/jna-5.18.1.aar
