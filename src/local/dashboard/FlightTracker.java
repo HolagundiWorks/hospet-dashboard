@@ -83,7 +83,7 @@ final class FlightTracker {
             try {
                 connection=(HttpURLConnection)new URL(ENDPOINT).openConnection();
                 connection.setConnectTimeout(8000); connection.setReadTimeout(8000);
-                connection.setRequestProperty("User-Agent","Hospet Dashboard/3.0");
+                connection.setRequestProperty("User-Agent","ARLU/3.0");
                 int response=connection.getResponseCode();
                 if(response==200) {
                     try(InputStream input=connection.getInputStream(); ByteArrayOutputStream buffer=new ByteArrayOutputStream()) {

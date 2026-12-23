@@ -123,7 +123,7 @@ final class PomodoroTimer {
         Intent open = new Intent(context, DashboardActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent launch = PendingIntent.getActivity(context, 26, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notice = new Notification.Builder(context, SILENT_CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_mark).setColor(Md.PRIMARY)
             .setContentTitle(wasFocus ? "Focus complete" : "Break complete")
             .setContentText(wasFocus ? "Take a "+(nextDuration/TimerDial.MINUTE_MS)+"-minute break." : "Ready for another "+(nextDuration/TimerDial.MINUTE_MS)+"-minute session.")
             .setContentIntent(launch).setAutoCancel(true).build();
@@ -149,7 +149,7 @@ final class PomodoroTimer {
             chime.start();
         } catch(RuntimeException failure) {
             if(chime!=null) { chime.release(); chime=null; }
-            android.util.Log.w("HospetDashboard","Could not play completion chime",failure);
+            android.util.Log.w("ARLU","Could not play completion chime",failure);
         }
     }
 }

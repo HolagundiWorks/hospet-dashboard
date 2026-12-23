@@ -1,12 +1,55 @@
-# Hospet Dashboard
+# ARLU
 
-A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface uses a black background, IBM Plex typography and Carbon icons and colors. It displays local time, weather including forecast daily high and low, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
+**The Architect's Launcher**
 
-After nautical twilight, the night-sky glass theme highlights the local constellation stick figures through translucent, borderless, monochrome Carbon cards. On Android 12 and later, the sky is lightly softened beneath the cards, and text has a dark contrast halo for readability. The original theme is available from Dashboard settings and places constellation lines at 10% opacity in empty spaces around text and diagrams. Positions are calculated from J2000 catalog coordinates, the current time and Hospet's latitude and longitude. Only stars and lines above the local horizon are drawn. The view is north-up and stereographic, and the display clips the lowest sky near its edges. Actual visibility also depends on local observing conditions.
+Your day, by the sky.
+
+A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface follows Material 3 dark: Google Sans Flex, flat surfaces in Carbon's Gray 100 colours, 4dp corners and Material icons, built with Material Components for Android (Material 3). It displays local time, weather including forecast daily high and low, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
+
+The launcher rail switches between six screens. **Backup**, **About** and the preferences are behind the settings icon at its foot.
+
+- **Home** is the ambient dashboard. Its Today card shows the next appointment, tasks, focus and water, and opens Plan when tapped.
+- **Plan** holds a one-line briefing, the daily focus timer, tasks, follow-ups, and site visits and meetings with a next-event countdown.
+- **Health** holds hydration, looping [music](assets/Sounds-LICENSE.md) for work, jazz and meditation (swipe the dial to choose, tap to play), three animated [breathing exercises](docs/breathing-case-study.md) for focus, calming down and everyday practice, and individually enabled reminders: stretch at 10:15, 14:15 and 18:15, walk at 12:15 and 17:15, and screen breaks every two hours from 9:20 to 19:20.
+- **Archi Calc** is the architect's calculator.
+- **Notes** holds blank notes, site measurements and selection lists, each of which can be saved as a PDF. A site measurement multiplies nos × length × breadth × height and totals the rows as count, running length, area or volume, in metric or imperial per note.
+- **Apps** lists the phone's other apps.
+
+Personal information is stored on the phone; no online calendar account is needed.
+
+## Keyboard
+
+Text is typed on ARLU's own keyboard, which parts into two halves in landscape, one under each thumb. Android can also offer it to other apps as **ARLU keyboard**, once it is turned on in the phone's keyboard settings. It stores nothing.
+
+## Backup and Send to PC
+
+**Backup**, in the dashboard settings, saves notes, plans, calculator tape and preferences as one JSON file in Downloads/ARLU, and restores them from such a file. The running timer, focus counts and glasses of water are not included.
+
+**Send to PC**, offered after saving a backup or a note's PDF, sends the file over Wi-Fi to **ARLU Receive** on a Windows PC on the same network. The PC has to accept each file, and saves it in Downloads. Both ends speak the open [LocalSend protocol](https://github.com/localsend/protocol) (version 2, HTTPS on port 53317), each with its own certificate.
+
+To build ARLU Receive ([desktop](desktop)) and its installer, install [NSIS](https://nsis.sourceforge.io) and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File desktop\Build-Receive.ps1
+```
+
+This makes `out\receive\ARLU Receive Setup.exe`. It uses the C# compiler that comes with Windows, and needs Windows 10 version 1803 or later. The installer works for the current Windows account without an administrator, offers to close a running copy when updating, and adds an entry to Windows' installed apps. Uninstalling keeps received files. It is not signed, so Windows may warn before running it. Windows Firewall asks about ARLU Receive when it first opens, and has to allow it for the phone to find the PC.
+
+## Night sky
+
+After nautical twilight Home can draw the local constellation stick figures behind its cards; turn on **Constellation background** in the dashboard settings. With **Night sky glass theme** on, the figures are brighter and show faintly through the cards. With it off they are fainter and the cards are solid. Positions are calculated from J2000 catalog coordinates, the current time and Hospet's latitude and longitude. Only stars and lines above the local horizon are drawn. The view is north-up and stereographic, and the display clips the lowest sky near its edges. Actual visibility also depends on local observing conditions.
+
+## Aircraft
 
 Aircraft reported near Hospet appear as moving aircraft icons on the dashboard. The projection is north-up, with equal scale for east and north. Aircraft positions are refreshed using ADS-B data, then animated from the reported ground speed and track until the observation expires. Empty or unavailable coverage leaves the dashboard clear. The keyless flight feed is polled every four minutes when idle and every 30 seconds when recent aircraft are found, with a daily request limit and rate-limit backoff.
 
+## Archi Calc
+
+The result, in metric and imperial, sits at the left above the tape, which keeps the newest line first. The entry sits at the right above the keys: digits, then paired feet and inches, bracket and operator keys. Use × between dimensions for area or volume; bare numbers are metres. **=** saves a line to the tape, tapping a saved line brings it back, and tapping a result copies it. The rules are ported from [Archi-Calc](https://github.com/HolagundiWorks/Archi-Calc) (Apache-2.0), except that the minus key always subtracts.
+
 ## Build on Windows
+
+The build also needs the Material Components and AndroidX libraries in `tools\libs`. `libs.txt` lists each file, its size and the address it comes from (Google's Maven repository and Maven Central; mostly Apache 2.0). `tools` is not committed, so a fresh clone has to download them first.
 
 The project builds directly with the Android SDK and Java 17. Place a JDK 17 distribution and the Android SDK command-line build components in the following local directories:
 
@@ -22,19 +65,19 @@ The build-tools directory must contain `aapt2.exe`, `d8.bat`, `zipalign.exe` and
 .\Build-Dashboard.ps1
 ```
 
-The build generates `Hospet-Dashboard.apk`, signed with a local development key. Existing installations require the original signing key for updates. The key, SDK files, build outputs, APKs and device screenshots are excluded from Git.
+The build generates `ARLU.apk`, signed with a local development key. Existing installations require the original signing key for updates. The key, SDK files, build outputs, APKs and device screenshots are excluded from Git.
 
 Install the APK using Android Debug Bridge:
 
 ```powershell
-adb install -r Hospet-Dashboard.apk
+adb install -r ARLU.apk
 ```
 
-Select **Hospet Dashboard** as the default Home app in Android settings. The clock, circular Pomodoro timer and weather have separate sections, and the Moon image and phase sit above the Panchānga column. Drag the outer focus ring clockwise to set a duration between zero and sixty minutes. Tap the time to start or pause, and double-tap it to reset to the selected duration. Changing the ring pauses the timer and prepares the selected duration.
+Select **ARLU** as the default Home app in Android settings. Daily focus on the Plan screen is the circular Pomodoro timer with an eight-part ring inside it that fills as focus sessions finish, with the count under the time. Drag the outer focus ring clockwise to set a duration between zero and sixty minutes. Tap the time to start or pause, and double-tap it to reset to the selected duration. Changing the ring pauses the timer and prepares the selected duration.
 
 The combined sun-path and wind diagram shows an illustrative architectural model, the calculated solar trajectory for Hospet, and animated three-dimensional streamlines around the walls and above the roofs. A small potential-flow solver uses the model's solid geometry and the reported incoming wind, with zero normal flow at the walls, roof and ground. A reduced-order wake model adds alternating, convecting eddies that expand and dissipate on the leeward side. This is an illustrative model of wake turbulence rather than a full viscous flow simulation. The airflow overlay is composited at 50% opacity. Arrows are blue below 25°C and red at 25°C or above, using the reported local air temperature. Drag the yellow sun across the dotted path to preview the corresponding time, azimuth, elevation and ground shadows. The model automatically uses dark materials and glowing windows after sunset, and returns to the light materials during daytime or a daytime preview. Tap the time label to return to the live sun, or the wind label to see its 24-hour wind rose. Tap the app-grid icon to open the drawer.
 
-The timer ring is blue for focus and green for breaks. The settings icon opens dashboard preferences for the completion chime, automatic night dimming, night brightness, constellation background and aircraft display. The hydration reminder plays a gentle chime every 30 minutes from 8 AM to 8 PM IST, including both endpoints. A small "Drink water · +1 glass" prompt appears in the header for five minutes. Tapping it logs one glass, clears the reminder and updates the hydration panel beneath weather and air quality. Tap the panel to log additional glasses manually. The daily goal defaults to eight glasses and can be adjusted in settings. Counts are stored by Hospet date and the daily view resets at midnight IST. The reminder follows the phone's notification volume, silent mode and Do Not Disturb settings and is rescheduled after reboot. Panchānga shows the next two published events and an approximate Tithi ending when the sunrise Tithi matches the Matha's daily listing. Aircraft labels include reported altitude and heading or ground track when available.
+The timer ring is blue for focus and green for breaks. The settings icon opens dashboard preferences for the completion chime, automatic night dimming, night brightness, hydration, the night sky and aircraft display. The hydration reminder plays a gentle chime every 30 minutes from 8 AM to 8 PM IST, including both endpoints. A small "Drink water · +1 glass" prompt appears in the header for five minutes. Tapping it logs one glass and clears the reminder. Additional glasses are logged on the Health screen. The daily goal defaults to eight glasses and can be adjusted in settings. Counts are stored by Hospet date and the daily view resets at midnight IST. The reminder follows the phone's notification volume, silent mode and Do Not Disturb settings and is rescheduled after reboot. Panchānga shows the next two published events and an approximate Tithi ending when the sunrise Tithi matches the Matha's daily listing. Aircraft labels include reported altitude and heading or ground track when available.
 
 ## Data and assets
 
@@ -44,23 +87,23 @@ The timer ring is blue for focus and green for breaks. The settings icon opens d
 - [NASA Scientific Visualization Studio](https://svs.gsfc.nasa.gov/) supplies Moon imagery and metadata. The bundled metadata covers 2026 and 2027.
 - [D3-Celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn supplies the J2000 constellation line catalog. Its license is included in `assets/D3-Celestial-LICENSE.txt`.
 - [adsb.lol](https://www.adsb.lol/docs/open-data/api) supplies reported aircraft positions under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) data license. Coverage varies by receiver availability. The dashboard is intended for ambient viewing.
-- [IBM Carbon Design System](https://carbondesignsystem.com/) icons and font assets retain their accompanying licenses in `assets/`.
+- [Material Symbols](https://github.com/google/material-design-icons) icons (Apache 2.0) and [Google Sans Flex](assets/GoogleSansFlex-LICENSE.txt). Unused earlier fonts, such as IBM Plex, and Carbon licenses remain in `assets/`.
 
 ## Calculation checks
 
-The included Java checks verify cardinal flight bearings, speed extrapolation, geographic offset, expiration, the local sky's day/night visibility and Orion projection, and the timer dial's full range and seam. They need no network connection or Android runtime:
+The Java checks in [tests](tests) cover the calculator, measurements, briefing, timer dial, breathing patterns, hydration and wellness schedules, flight motion, sky projection and building airflow. They need no network connection or phone. Run `Build-Dashboard.ps1` first, then:
 
 ```powershell
 $jdk = (Get-ChildItem tools/jdk -Directory | Select-Object -First 1).FullName
-New-Item -ItemType Directory -Force out/flight-test | Out-Null
-& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/FlightMotion.java tests/FlightMotionTest.java
-& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.FlightMotionTest
-& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/SkyProjection.java tests/SkyProjectionTest.java
-& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.SkyProjectionTest
-& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/TimerDial.java tests/TimerDialTest.java
-& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.TimerDialTest
-& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/BuildingWindFlow.java tests/BuildingWindFlowTest.java
-& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.BuildingWindFlowTest
-& "$jdk/bin/javac.exe" -d out/flight-test src/local/dashboard/HydrationSchedule.java tests/HydrationScheduleTest.java
-& "$jdk/bin/java.exe" -cp out/flight-test local.dashboard.HydrationScheduleTest
+$classes = 'out/classes;tools/platform/android-12/android.jar'
+New-Item -ItemType Directory -Force out/tests | Out-Null
+& "$jdk/bin/javac.exe" -encoding UTF-8 -cp $classes -d out/tests (Get-ChildItem tests/*.java).FullName
+foreach ($test in Get-ChildItem tests/*.java) {
+    & "$jdk/bin/java.exe" -cp "out/tests;$classes" "local.dashboard.$($test.BaseName)"
+    if ($LASTEXITCODE -ne 0) { Write-Error "$($test.BaseName) failed" }
+}
 ```
+
+## Developer
+
+HolagundiWorks: https://github.com/HolagundiWorks

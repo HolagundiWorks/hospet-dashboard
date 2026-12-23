@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The A and corner of the ARLU logo in one colour, for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="44" android:viewportHeight="44">
+    <group android:translateX="-32.8" android:translateY="-29">
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M35.3,69.3L51.4,39.8L52.7,39.8L69.1,69.3L63.2,69.3L52.1,49.2L41,69.3ZM59.2,32.6H74.3V47.6H70.4V36.5H59.2Z" />
+    </group>
+</vector>
