@@ -3,6 +3,7 @@ package local.dashboard;
 import android.view.View;
 import com.google.android.material.textfield.TextInputEditText;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
@@ -39,6 +40,9 @@ final class TextKeyboard extends LinearLayout {
     private final String enterName;
     private final Typeface regular,medium;
     private boolean symbols,capital;
+    // The letter keys and Shift as they stand, so a change of case only relabels them.
+    private final java.util.List<TextView> letters=new java.util.ArrayList<>();
+    private TextView shift;
 
     TextKeyboard(Context context,Supplier<EditText> target,String enterName,Runnable enter) {
         this(context,into(target),enterName,enter,false);
@@ -49,6 +53,7 @@ final class TextKeyboard extends LinearLayout {
         this.keys=keys; this.enterName=enterName; this.enter=enter; this.symbols=symbols;
         regular=face(400); medium=face(500);
         setOrientation(VERTICAL);
+        build();
         follow();
     }
 
@@ -100,12 +105,21 @@ final class TextKeyboard extends LinearLayout {
     /** Offers a capital at the start of the text and of each sentence. Call when the field changes. */
     void follow() {
         String before=keys.before();
-        capital=before.isEmpty() || before.endsWith(". ") || before.endsWith("\n");
-        build();
+        setCapital(before.isEmpty() || before.endsWith(". ") || before.endsWith("\n"));
     }
 
+    /** The keys stay where they are: replacing them would lose a tap that lands before the new ones are laid out. */
+    private void setCapital(boolean on) {
+        if(on==capital) return;
+        capital=on;
+        for(TextView key:letters) key.setText(label(key.getContentDescription().toString()));
+        if(shift!=null) shift.setBackgroundTintList(ColorStateList.valueOf(on?Md.OUTLINE_VARIANT:FUNCTION));
+    }
+
+    private String label(String letter) { return capital?letter.toUpperCase(java.util.Locale.ENGLISH):letter; }
+
     private void build() {
-        removeAllViews();
+        removeAllViews(); letters.clear(); shift=null;
         String[][] rows=symbols?SYMBOLS:LETTERS;
         // Held in landscape the keys part into two halves, one under each thumb.
         boolean split=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
@@ -157,17 +171,19 @@ final class TextKeyboard extends LinearLayout {
         boolean plain=letter || name.equals("space") || name.length()==1 && !name.equals("⇧") && !name.equals("⌫");
         int fill=name.equals(enterName)?ENTER:name.equals("⇧") && capital?Md.OUTLINE_VARIANT:plain?DIGIT:FUNCTION;
         TextView key=Md.button(getContext(),fill,WHITE);
-        key.setText(letter && capital?name.toUpperCase(java.util.Locale.ENGLISH):name);
-        key.setTextSize(name.length()==1?Type.TITLE:Type.TITLE);
+        key.setText(letter?label(name):name);
+        key.setTextSize(Type.TITLE);
         key.setTypeface(plain?regular:medium); key.setIncludeFontPadding(false);
         key.setContentDescription(name.equals("⇧")?"Shift":name.equals("⌫")?"Delete":name);
+        if(letter) letters.add(key);
+        if(name.equals("⇧")) shift=key;
         key.setOnClickListener(v->{ v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); press(name); });
         return key;
     }
 
     private void press(String name) {
         if(name.equals(enterName)) { enter.run(); return; }
-        if(name.equals("⇧")) { capital=!capital; build(); return; }
+        if(name.equals("⇧")) { setCapital(!capital); return; }
         if(name.equals("123") || name.equals("abc")) { symbols=!symbols; build(); return; }
         if(name.equals("⌫")) keys.delete();
         else keys.type(name.equals("space")?" ":capital && name.length()==1?name.toUpperCase(java.util.Locale.ENGLISH):name);

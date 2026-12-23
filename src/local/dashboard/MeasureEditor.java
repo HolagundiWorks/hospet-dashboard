@@ -207,8 +207,8 @@ final class MeasureEditor {
 
     private void show() {
         for(int i=0;i<4;i++) {
-            values[i].setText(typed[i].isEmpty()?"—":typed[i]);
-            values[i].setTextColor(typed[i].isEmpty()?MUTED:WHITE);
+            values[i].setText(typed[i]);
+            values[i].setTextColor(WHITE);
             GradientDrawable shape=rounded(DIGIT);
             if(i==field) shape.setStroke(dp(2),BLUE);
             boxes[i].setBackground(shape);
