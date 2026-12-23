@@ -1,9 +1,7 @@
 package local.dashboard;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.InputType;
@@ -29,13 +27,13 @@ import java.util.Map;
  * on its own full screen with a keypad or keyboard in the app's style. Names and blank notes use the same keyboard.
  */
 final class NotesView extends LinearLayout {
-    private static final int BLACK=0xff000000, WHITE=0xfff4f4f4, SECONDARY=0xffc1c7cd;
-    private static final int MUTED=0xffa2a9b0, BORDER=0xff4d5358, LAYER=0xff262626;
-    private static final int BLUE=0xff4589ff, CYAN=0xff33b1ff, RED=0xffff8389;
+    private static final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT;
+    private static final int MUTED=Md.OUTLINE, BORDER=Md.OUTLINE_VARIANT, LAYER=Md.CONTAINER_HIGH;
+    private static final int BLUE=Md.PRIMARY, CYAN=Md.PRIMARY, RED=Md.ERROR;
     private static final DateTimeFormatter STAMP=DateTimeFormatter.ofPattern("EEE, dd MMM yyyy · h:mm a",Locale.ENGLISH);
     // Column headings and relative widths; the first is the serial number and the descriptions are left aligned.
     private static final String[] MEASURE_HEADS={"Sl","Description","Nos","Length","Breadth","Height/Depth","Total qty","UoM"};
-    private static final float[] MEASURE_WIDTHS={.5f,2.6f,.7f,1.1f,1.1f,1.2f,1.2f,.8f};
+    private static final float[] MEASURE_WIDTHS={.5f,2.4f,.7f,1.1f,1.1f,1.5f,1.1f,.8f};
     private static final String[] SELECTION_HEADS={"Sl","Description","Selected item","Area/Quantity"};
     private static final float[] SELECTION_WIDTHS={.5f,3,3,1.6f};
 
@@ -50,7 +48,7 @@ final class NotesView extends LinearLayout {
         super(activity);
         this.activity=activity; store=new NoteStore(activity);
         regular=face(400); medium=face(500); semibold=face(600);
-        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(17),dp(9),dp(17),dp(9));
+        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.MARGIN),dp(Md.GAP),dp(Md.MARGIN));
         // Holds the focus so that no field takes it, and raises the keyboard, unasked.
         setFocusableInTouchMode(true);
         showList();
@@ -71,19 +69,23 @@ final class NotesView extends LinearLayout {
 
     private void showList() {
         open=null; keyboard=null; removeAllViews();
-        LinearLayout header=row();
+        LinearLayout header=row(); header.setBackground(Md.shape(activity,Md.CONTAINER)); header.setPadding(dp(Md.PAD),0,dp(4),0);
         header.addView(label("NOTES / IST",Type.HEADER,WHITE,semibold),new LayoutParams(0,-1,1));
-        for(NoteStore.Kind kind:NoteStore.Kind.values()) header.addView(action("+ "+kind.title,BLUE,()->show(store.create(kind))),new LayoutParams(-2,-1));
-        addView(header,new LayoutParams(-1,dp(40)));
-        addView(rule(),new LayoutParams(-1,dp(1)));
+        for(NoteStore.Kind kind:NoteStore.Kind.values()) {
+            TextView add=action("+ "+kind.title,Md.ON_SECONDARY_CONTAINER,()->show(store.create(kind)));
+            add.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Md.SECONDARY_CONTAINER));
+            LayoutParams size=new LayoutParams(-2,dp(32)); size.setMargins(dp(4),0,0,0);
+            header.addView(add,size);
+        }
+        addView(header,new LayoutParams(-1,dp(Md.BAR)));
         LinearLayout body=column();
         List<NoteStore.Note> notes=store.all();
         if(notes.isEmpty()) {
-            TextView none=label("No notes yet",Type.BODY,MUTED,regular); none.setPadding(dp(13),dp(13),0,0);
+            TextView none=label("No notes yet",Type.BODY,MUTED,regular); none.setPadding(dp(Md.PAD),dp(16),0,0);
             body.addView(none);
         }
         for(NoteStore.Note note:notes) {
-            LinearLayout entry=row(); entry.setPadding(dp(13),0,dp(13),0);
+            LinearLayout entry=row(); entry.setPadding(dp(Md.PAD),0,dp(Md.PAD),0);
             LinearLayout text=column();
             TextView title=label(note.title.trim().isEmpty()?"Untitled":note.title,Type.TITLE,WHITE,semibold);
             single(title); text.addView(title);
@@ -93,8 +95,9 @@ final class NotesView extends LinearLayout {
             entry.addView(text,new LayoutParams(0,-2,1));
             entry.addView(label(stamp(note.created),Type.CAPTION,MUTED,regular),new LayoutParams(-2,-2));
             entry.setOnClickListener(v->show(note));
-            body.addView(entry,new LayoutParams(-1,dp(52)));
-            body.addView(rule(),new LayoutParams(-1,dp(1)));
+            entry.setBackground(Md.shape(activity,Md.CONTAINER));
+            LayoutParams size=new LayoutParams(-1,dp(56)); size.setMargins(0,dp(Md.GAP),0,0);
+            body.addView(entry,size);
         }
         addView(scroll(body),new LayoutParams(-1,0,1));
     }
@@ -102,7 +105,8 @@ final class NotesView extends LinearLayout {
     private void show(NoteStore.Note note) {
         open=note; keyboard=null; removeAllViews();
         LinearLayout header=row();
-        header.addView(action("‹ Notes",BLUE,this::closeNote),new LayoutParams(-2,-1));
+        TextView back=action("‹ Notes",BLUE,this::closeNote); back.setPadding(dp(4),0,dp(Md.PAD),0);
+        header.addView(back,new LayoutParams(-2,-1));
         EditText title=TextKeyboard.field(activity,note.title,"Name of the note");
         uses(title,"Done",this::hideKeyboard);
         watch(title,()->{note.title=title.getText().toString();store.save(note);});
@@ -114,10 +118,11 @@ final class NotesView extends LinearLayout {
             header.addView(unit(note,"Metric",false),new LayoutParams(-2,dp(30)));
             header.addView(unit(note,"Imperial",true),new LayoutParams(-2,dp(30)));
         }
+        header.addView(action("Share PDF",BLUE,()->share(note)),new LayoutParams(-2,-1));
         header.addView(action("Delete",RED,()->confirmDelete(note)),new LayoutParams(-2,-1));
-        addView(header,new LayoutParams(-1,dp(42)));
+        addView(header,new LayoutParams(-1,dp(Md.BAR)));
         TextView created=label(note.kind.title+" · "+stamp(note.created),Type.CAPTION,MUTED,regular);
-        created.setPadding(0,dp(2),0,dp(5));
+        created.setPadding(dp(4),dp(6),0,dp(6));
         addView(created);
         addView(rule(),new LayoutParams(-1,dp(1)));
         if(note.kind==NoteStore.Kind.BLANK) blank(note); else table(note);
@@ -126,10 +131,9 @@ final class NotesView extends LinearLayout {
 
     private TextView unit(NoteStore.Note note,String name,boolean imperial) {
         boolean chosen=note.imperial==imperial;
-        TextView choice=label(name,Type.BODY,chosen?WHITE:SECONDARY,medium);
-        choice.setGravity(Gravity.CENTER); choice.setPadding(dp(11),0,dp(11),0);
-        GradientDrawable fill=new GradientDrawable(); fill.setColor(chosen?0xff0f62fe:LAYER);
-        choice.setBackground(fill); choice.setSelected(chosen);
+        TextView choice=Md.button(activity,chosen?Md.SECONDARY_CONTAINER:LAYER,chosen?WHITE:SECONDARY);
+        choice.setText(name); choice.setTextSize(Type.BODY); choice.setTypeface(medium);
+        choice.setPadding(dp(11),0,dp(11),0); choice.setSelected(chosen);
         choice.setOnClickListener(v->{
             note.imperial=imperial; store.rememberUnit(imperial); store.save(note); hideKeyboard(); show(note);
         });
@@ -159,15 +163,11 @@ final class NotesView extends LinearLayout {
         LinearLayout body=column();
         Map<String,BigDecimal> sums=new LinkedHashMap<>();
         for(int i=0;i<note.rows.size();i++) {
-            String[] row=note.rows.get(i),shown;
             if(measure) {
-                Measurement.Total total=total(row,note.imperial);
+                Measurement.Total total=total(note.rows.get(i),note.imperial);
                 if(total!=null) sums.merge(total.uom,total.quantity,BigDecimal::add);
-                shown=new String[]{String.valueOf(i+1),row[0],row[1],
-                    Measurement.format(metres(row[2]),note.imperial),Measurement.format(metres(row[3]),note.imperial),
-                    Measurement.format(metres(row[4]),note.imperial),
-                    total==null?"":ArchiCalc.number(total.quantity),total==null?"":total.uom};
-            } else shown=new String[]{String.valueOf(i+1),row[0],row[1],row[2]};
+            }
+            String[] shown=shown(note,i);
             final int index=i;
             LinearLayout line=cells(shown,widths,WHITE,regular);
             line.setOnClickListener(v->editRow(note,index));
@@ -199,7 +199,41 @@ final class NotesView extends LinearLayout {
 
     private static BigDecimal metres(String stored) { return stored.isEmpty()?null:new BigDecimal(stored); }
 
-    private static Measurement.Total total(String[] row,boolean imperial) {
+    static String[] heads(NoteStore.Kind kind) { return kind==NoteStore.Kind.MEASURE?MEASURE_HEADS:SELECTION_HEADS; }
+    static float[] widths(NoteStore.Kind kind) { return kind==NoteStore.Kind.MEASURE?MEASURE_WIDTHS:SELECTION_WIDTHS; }
+
+    /** One table row as it is read, on the screen and in the PDF. */
+    static String[] shown(NoteStore.Note note,int index) {
+        String[] row=note.rows.get(index);
+        String serial=String.valueOf(index+1);
+        if(note.kind!=NoteStore.Kind.MEASURE) return new String[]{serial,row[0],row[1],row[2]};
+        Measurement.Total total=total(row,note.imperial);
+        return new String[]{serial,row[0],row[1],
+            Measurement.format(metres(row[2]),note.imperial),Measurement.format(metres(row[3]),note.imperial),
+            Measurement.format(metres(row[4]),note.imperial),
+            total==null?"":ArchiCalc.number(total.quantity),total==null?"":total.uom};
+    }
+
+    /** Saves the note as a PDF in Downloads and offers it to Quick Share or any other app that takes PDFs. */
+    private void share(NoteStore.Note note) {
+        hideKeyboard();
+        if(note.empty()) { toast("Nothing to share yet"); return; }
+        if(android.os.Build.VERSION.SDK_INT<29) { toast("PDF export needs Android 10"); return; }
+        try {
+            android.net.Uri pdf=NotePdf.export(activity,note);
+            android.content.Intent send=new android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/pdf")
+                .putExtra(android.content.Intent.EXTRA_STREAM,pdf).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(android.content.ClipData.newUri(activity.getContentResolver(),NotePdf.fileName(note),pdf));
+            toast("Saved to Downloads/ARLU");
+            activity.startActivity(android.content.Intent.createChooser(send,"Share "+NotePdf.fileName(note)));
+        } catch(java.io.IOException | RuntimeException error) {
+            android.util.Log.w("NotesView","Could not export the note",error);
+            toast("Could not make the PDF");
+        }
+    }
+    private void toast(String message) { Md.toast(this,message); }
+
+    static Measurement.Total total(String[] row,boolean imperial) {
         return Measurement.total(Measurement.count(row[1]),imperial,metres(row[2]),metres(row[3]),metres(row[4]));
     }
 
@@ -230,13 +264,8 @@ final class NotesView extends LinearLayout {
     }
 
     private void confirmDelete(NoteStore.Note note) {
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Delete this note?").setNegativeButton("Keep",null)
-            .setPositiveButton("Delete",(d,w)->{hideKeyboard();store.delete(note);showList();}).create();
-        dialog.show();
-        if(dialog.getWindow()!=null) dialog.getWindow().setBackgroundDrawable(new ColorDrawable(LAYER));
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(SECONDARY);
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(RED);
-        dialog.setOnDismissListener(d->immersive());
+        Popup.confirm(activity,"Delete this note?","It cannot be brought back.","Keep","Delete",
+            ()->{hideKeyboard();store.delete(note);showList();});
     }
 
     private void immersive() {
@@ -254,7 +283,8 @@ final class NotesView extends LinearLayout {
     private void raise(EditText field,String enterName,Runnable enter) {
         if(keyboard!=null) removeView(keyboard);
         keyboard=new TextKeyboard(activity,()->field,enterName,enter);
-        addView(keyboard,new LayoutParams(-1,dp(220)));
+        LayoutParams keys=new LayoutParams(-1,dp(TextKeyboard.HEIGHT)); keys.setMargins(-dp(2),0,-dp(2),-dp(2));
+        addView(keyboard,keys);
         done.setVisibility(VISIBLE);
     }
     private void hideKeyboard() {
@@ -264,7 +294,7 @@ final class NotesView extends LinearLayout {
     }
     private static String stamp(long time) { return STAMP.format(Instant.ofEpochMilli(time).atZone(PersonalData.HOSPET)); }
     private Typeface face(int weight) {
-        return new Typeface.Builder(activity.getAssets(),"IBMPlexSans.ttf").setFontVariationSettings("'wght' "+weight).build();
+        return Md.font(weight);
     }
     private int dp(float value) { return Math.round(value*getResources().getDisplayMetrics().density); }
     private LinearLayout column() { LinearLayout view=new LinearLayout(activity); view.setOrientation(VERTICAL); return view; }
@@ -278,7 +308,8 @@ final class NotesView extends LinearLayout {
         return text;
     }
     private TextView action(String value,int color,Runnable click) {
-        TextView text=label(value,Type.BODY,color,medium); text.setGravity(Gravity.CENTER);
+        TextView text=Md.button(activity,0,color);
+        text.setText(value); text.setTextSize(Type.BODY); text.setTypeface(medium);
         text.setPadding(dp(11),0,dp(11),0); text.setOnClickListener(v->click.run());
         return text;
     }

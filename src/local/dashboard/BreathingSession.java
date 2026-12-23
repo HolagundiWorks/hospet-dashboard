@@ -17,7 +17,7 @@ import java.util.Locale;
 
 /** The full-screen animated guide for one breathing exercise. */
 final class BreathingSession extends View {
-    private static final int WHITE=0xfff4f4f4, SECONDARY=0xffc1c7cd, MUTED=0xffa2a9b0, BORDER=0xff4d5358;
+    private static final int WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, MUTED=Md.OUTLINE, BORDER=Md.OUTLINE_VARIANT;
     private static final long LEAD_IN=10_000;
 
     private final BreathingPattern pattern;
@@ -31,15 +31,18 @@ final class BreathingSession extends View {
     static void show(Activity activity,BreathingPattern pattern) {
         Dialog dialog=new Dialog(activity,android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         FrameLayout screen=new FrameLayout(activity);
-        screen.setBackgroundColor(0xff000000);
+        screen.setBackgroundColor(Md.SURFACE);
         BreathingSession guide=new BreathingSession(activity,pattern);
         screen.addView(guide,new FrameLayout.LayoutParams(-1,-1));
         float density=activity.getResources().getDisplayMetrics().density;
-        TextView close=new TextView(activity);
-        close.setText("Close"); close.setTextSize(Type.TITLE); close.setTextColor(0xff4589ff);
-        close.setTypeface(guide.semibold); close.setGravity(Gravity.CENTER);
+        TextView close=Md.button(activity,Md.SECONDARY_CONTAINER,Md.ON_SECONDARY_CONTAINER);
+        close.setText("Close"); close.setTextSize(Type.HEADER);
+        close.setTypeface(Md.font(500));
         close.setOnClickListener(v->dialog.dismiss());
-        screen.addView(close,new FrameLayout.LayoutParams(Math.round(84*density),Math.round(52*density),Gravity.TOP|Gravity.RIGHT));
+        int edge=Math.round(Md.MARGIN*density);
+        FrameLayout.LayoutParams corner=new FrameLayout.LayoutParams(Math.round(76*density),Math.round(40*density),Gravity.TOP|Gravity.RIGHT);
+        corner.setMargins(0,edge,edge,0);
+        screen.addView(close,corner);
         dialog.setContentView(screen,new ViewGroup.LayoutParams(-1,-1));
         dialog.show();
         screen.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
@@ -51,7 +54,7 @@ final class BreathingSession extends View {
     private BreathingSession(Activity activity,BreathingPattern pattern) {
         super(activity);
         this.pattern=pattern;
-        accent=pattern==BreathingPattern.FOCUS?0xff4589ff:pattern==BreathingPattern.CALM?0xff6fdc8c:0xff33b1ff;
+        accent=pattern==BreathingPattern.FOCUS?Md.PRIMARY:pattern==BreathingPattern.CALM?Md.SUCCESS:Md.PRIMARY;
         regular=face(400); semibold=face(600);
         setContentDescription(pattern.title+" breathing. "+String.join(" ",pattern.steps())+" Starts in ten seconds; tap to start now, then tap to pause or resume.");
         setOnClickListener(v->{
@@ -65,7 +68,7 @@ final class BreathingSession extends View {
     }
 
     private Typeface face(int weight) {
-        return new Typeface.Builder(getContext().getAssets(),"IBMPlexSans.ttf").setFontVariationSettings("'wght' "+weight).build();
+        return Md.font(weight);
     }
     private float dp(float value) { return value*getResources().getDisplayMetrics().density; }
     private long elapsed() { return banked+(running?SystemClock.elapsedRealtime()-startedAt:0); }

@@ -149,7 +149,7 @@ final class PomodoroTimer {
             chime.start();
         } catch(RuntimeException failure) {
             if(chime!=null) { chime.release(); chime=null; }
-            android.util.Log.w("Dinacharya","Could not play completion chime",failure);
+            android.util.Log.w("ARLU","Could not play completion chime",failure);
         }
     }
 }

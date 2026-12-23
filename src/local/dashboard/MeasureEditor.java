@@ -2,12 +2,9 @@ package local.dashboard;
 
 import android.app.Activity;
 import android.app.Dialog;
-import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -24,10 +21,10 @@ import java.math.BigDecimal;
  * Tapping the description swaps in the app's own letter keyboard.
  */
 final class MeasureEditor {
-    private static final int BLACK=0xff000000, WHITE=0xfff4f4f4, SECONDARY=0xffc1c7cd, MUTED=0xffa2a9b0;
-    private static final int PANEL=0xff161616, DIGIT=0xff262626, FUNCTION=0xff393939;
-    private static final int BLUE=0xff4589ff, CYAN=0xff33b1ff, RED=0xffff8389;
-    private static final int OPERATOR_TEXT=0xff78a9ff, UNIT=0xff002d9c, NEXT=0xff0f62fe;
+    private static final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, MUTED=Md.OUTLINE;
+    private static final int PANEL=Md.CONTAINER, DIGIT=Md.CONTAINER_HIGH, FUNCTION=Md.SECONDARY_CONTAINER;
+    private static final int BLUE=Md.PRIMARY, CYAN=Md.PRIMARY, RED=Md.ERROR;
+    private static final int OPERATOR_TEXT=Md.PRIMARY, UNIT=Md.TERTIARY_CONTAINER, NEXT=Md.PRIMARY_CONTAINER;
     private static final String OPERATORS="÷×−+";
 
     /** What the person chose to do with the row. */
@@ -80,8 +77,8 @@ final class MeasureEditor {
     private Dialog open(int number,boolean adding,Result result) {
         Dialog dialog=screen(activity);
         LinearLayout screen=new LinearLayout(activity); screen.setBackgroundColor(BLACK);
-        screen.setPadding(dp(9),dp(9),dp(9),dp(9));
-        LinearLayout left=column(); left.setPadding(dp(13),dp(5),dp(13),dp(3)); left.setBackground(rounded(PANEL));
+        screen.setPadding(dp(Md.MARGIN),dp(Md.MARGIN-2),dp(Md.MARGIN-2),dp(Md.MARGIN-2));
+        LinearLayout left=column(); left.setPadding(dp(Md.PAD),dp(Md.PAD),dp(Md.PAD),dp(4)); left.setBackground(rounded(PANEL));
         description=label("",Type.TITLE,WHITE,medium); description.setMaxLines(1);
         description.setEllipsize(android.text.TextUtils.TruncateAt.END);
         description.setPadding(dp(10),0,dp(10),0); description.setBackground(rounded(DIGIT));
@@ -111,12 +108,13 @@ final class MeasureEditor {
         actions.addView(action("Save & next",BLUE,()->finish(dialog,result,true)),new LinearLayout.LayoutParams(0,-1,1));
         actions.addView(action("Save",BLUE,()->finish(dialog,result,false)),new LinearLayout.LayoutParams(0,-1,1));
         left.addView(actions,new LinearLayout.LayoutParams(-1,dp(44)));
-        screen.addView(left,new LinearLayout.LayoutParams(0,-1,10));
+        LinearLayout.LayoutParams leftSize=new LinearLayout.LayoutParams(0,-1,10); leftSize.setMargins(0,dp(2),0,dp(2));
+        screen.addView(left,leftSize);
 
         LinearLayout digits=column();
         for(String[] keys:new String[][]{{"7","8","9"},{"4","5","6"},{"1","2","3"},{"0","."}}) {
             LinearLayout line=new LinearLayout(activity);
-            for(String name:keys) line.addView(key(name),new LinearLayout.LayoutParams(0,-1,name.equals("0")?2:1));
+            for(String name:keys) line.addView(Md.framed(key(name)),new LinearLayout.LayoutParams(0,-1,name.equals("0")?2:1));
             digits.addView(line,new LinearLayout.LayoutParams(-1,0,1));
         }
         LinearLayout.LayoutParams digitSize=new LinearLayout.LayoutParams(0,-1,8); digitSize.setMargins(dp(6),0,0,0);
@@ -124,14 +122,14 @@ final class MeasureEditor {
         LinearLayout pairs=column();
         for(String[] pair:new String[][]{{"ft","in"},{"(",")"},{"÷","×"},{"−","+"}}) {
             LinearLayout line=new LinearLayout(activity);
-            for(String name:pair) line.addView(key(name),new LinearLayout.LayoutParams(0,-1,1));
+            for(String name:pair) line.addView(Md.framed(key(name)),new LinearLayout.LayoutParams(0,-1,1));
             pairs.addView(line,new LinearLayout.LayoutParams(-1,0,1));
         }
         screen.addView(pairs,new LinearLayout.LayoutParams(0,-1,5));
         LinearLayout last=column();
-        last.addView(key("C"),new LinearLayout.LayoutParams(-1,0,1));
-        last.addView(key("⌫"),new LinearLayout.LayoutParams(-1,0,1));
-        last.addView(key("Next"),new LinearLayout.LayoutParams(-1,0,2));
+        last.addView(Md.framed(key("C")),new LinearLayout.LayoutParams(-1,0,1));
+        last.addView(Md.framed(key("⌫")),new LinearLayout.LayoutParams(-1,0,1));
+        last.addView(Md.framed(key("Next")),new LinearLayout.LayoutParams(-1,0,2));
         screen.addView(last,new LinearLayout.LayoutParams(0,-1,3));
 
         keypad=screen; writing=writer(number);
@@ -152,7 +150,7 @@ final class MeasureEditor {
 
     /** The description page: its field at the top and the letter keyboard filling the rest. */
     private View writer(int number) {
-        LinearLayout page=column(); page.setBackgroundColor(BLACK); page.setPadding(dp(9),dp(9),dp(9),dp(9));
+        LinearLayout page=column(); page.setBackgroundColor(BLACK); page.setPadding(dp(Md.MARGIN-2),dp(Md.MARGIN),dp(Md.MARGIN-2),dp(Md.MARGIN-2));
         LinearLayout.LayoutParams full=new LinearLayout.LayoutParams(-1,-2); full.setMargins(dp(2),0,dp(2),0);
         TextView heading=label(number+". Description",Type.BODY,SECONDARY,semibold);
         heading.setPadding(dp(2),0,0,0);
@@ -163,7 +161,7 @@ final class MeasureEditor {
         page.addView(entry,full);
         page.addView(new View(activity),new LinearLayout.LayoutParams(-1,0,1));
         keyboard=new TextKeyboard(activity,()->entry,"Done",()->write(false));
-        page.addView(keyboard,new LinearLayout.LayoutParams(-1,dp(248)));
+        page.addView(keyboard,new LinearLayout.LayoutParams(-1,dp(TextKeyboard.HEIGHT)));
         return page;
     }
 
@@ -253,9 +251,8 @@ final class MeasureEditor {
         boolean unit=name.equals("ft") || name.equals("in"),number=name.matches("[0-9.]");
         String face=name.equals("ft")?"′ ft":name.equals("in")?"″ in":name;
         int color=name.equals("Next")?NEXT:unit?UNIT:number?DIGIT:FUNCTION;
-        TextView key=label(face,Type.HEADLINE,OPERATORS.contains(name)?OPERATOR_TEXT:name.equals("C")?RED:WHITE,number?regular:medium);
-        key.setGravity(Gravity.CENTER);
-        key.setBackground(new InsetDrawable(new RippleDrawable(ColorStateList.valueOf(0x55ffffff),rounded(color),null),dp(2)));
+        TextView key=Md.button(activity,color,OPERATORS.contains(name)?OPERATOR_TEXT:name.equals("C")?RED:WHITE);
+        key.setText(face); key.setTextSize(Type.HEADLINE); key.setTypeface(number?regular:medium); key.setIncludeFontPadding(false);
         key.setContentDescription(name.equals("ft")?"Feet":name.equals("in")?"Inches":name.equals("⌫")?"Delete":name.equals("C")?"Clear":name);
         if(unit && !imperial) key.setAlpha(.35f);
         key.setOnClickListener(v->{ v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); press(name); });
@@ -263,7 +260,8 @@ final class MeasureEditor {
     }
 
     private TextView action(String value,int color,Runnable click) {
-        TextView text=label(value,Type.BODY,color,semibold); text.setGravity(Gravity.CENTER);
+        TextView text=Md.button(activity,0,color);
+        text.setText(value); text.setTextSize(Type.BODY); text.setTypeface(semibold);
         text.setOnClickListener(v->click.run());
         return text;
     }
@@ -274,11 +272,11 @@ final class MeasureEditor {
     }
     private LinearLayout column() { LinearLayout view=new LinearLayout(activity); view.setOrientation(LinearLayout.VERTICAL); return view; }
     private GradientDrawable rounded(int color) {
-        GradientDrawable shape=new GradientDrawable(); shape.setColor(color); shape.setCornerRadius(dp(4));
+        GradientDrawable shape=new GradientDrawable(); shape.setColor(color); shape.setCornerRadius(dp(Md.CORNER));
         return shape;
     }
     private Typeface face(int weight) {
-        return new Typeface.Builder(activity.getAssets(),"IBMPlexSans.ttf").setFontVariationSettings("'wght' "+weight).build();
+        return Md.font(weight);
     }
     private int dp(float value) { return Math.round(value*activity.getResources().getDisplayMetrics().density); }
 }

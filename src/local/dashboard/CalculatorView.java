@@ -1,33 +1,31 @@
 package local.dashboard;
 
-import android.app.AlertDialog;
+import com.google.android.material.button.MaterialButton;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 /**
  * Landscape architect's calculator: the answer, the entry below it and a receipt-style tape on the left, and one even key grid on the
  * right with digits, then paired units, brackets and operators, then clear, delete and equals.
  */
 final class CalculatorView extends LinearLayout {
-    private static final int BLACK=0xff000000, WHITE=0xfff4f4f4, SECONDARY=0xffc1c7cd, MUTED=0xffa2a9b0;
-    private static final int PANEL=0xff161616, DIGIT=0xff262626, FUNCTION=0xff393939, BORDER=0xff4d5358;
-    private static final int LINK=0xff4589ff, OPERATOR_TEXT=0xff78a9ff, UNIT=0xff002d9c, EQUALS=0xff0f62fe;
-    private static final int CLEAR_TEXT=0xffff8389;
+    /** The result and the input panels are equally tall, so the tape and the keys start level. */
+    private static final int TOP=124;
+    private static final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, MUTED=Md.OUTLINE;
+    private static final int PANEL=Md.CONTAINER, DIGIT=Md.CONTAINER_HIGH, FUNCTION=Md.SECONDARY_CONTAINER, BORDER=Md.OUTLINE_VARIANT;
+    private static final int LINK=Md.PRIMARY, OPERATOR_TEXT=Md.PRIMARY, UNIT=Md.TERTIARY_CONTAINER, EQUALS=Md.PRIMARY_CONTAINER;
+    private static final int CLEAR_TEXT=Md.ERROR;
     private static final int TAPE_LINES=12;
     private static final String OPERATORS="÷×−+";
     private final Typeface regular,medium,semibold,mono;
@@ -42,87 +40,93 @@ final class CalculatorView extends LinearLayout {
     CalculatorView(Context context) {
         super(context);
         regular=face(400); medium=face(500); semibold=face(600);
-        mono=Typeface.createFromAsset(context.getAssets(),"IBMPlexMono-Regular.ttf");
+        mono=Md.font(400);
         data=context.getSharedPreferences("calculator",Context.MODE_PRIVATE);
-        setBackgroundColor(BLACK); setPadding(dp(9),dp(9),dp(9),dp(9));
+        setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.MARGIN-2),dp(Md.GAP-2),dp(Md.MARGIN-2));
 
-        LinearLayout display=column(); display.setPadding(dp(13),dp(5),dp(13),dp(3));
-        display.setBackground(rounded(PANEL));
-        LinearLayout heading=new LinearLayout(context);
-        heading.addView(label("ARCHI CALC",Type.HEADER,WHITE,semibold),new LayoutParams(0,-1,1));
-        clearTape=label("Clear tape",Type.BODY,LINK,medium);
-        android.graphics.drawable.Drawable trash=context.getDrawable(getResources().getIdentifier("ic_trash","drawable",context.getPackageName())).mutate();
-        trash.setTint(LINK); trash.setBounds(0,0,dp(15),dp(15));
-        clearTape.setCompoundDrawablesRelative(trash,null,null,null); clearTape.setCompoundDrawablePadding(dp(6));
-        clearTape.setOnClickListener(v->confirmClear());
-        heading.addView(clearTape,new LayoutParams(-2,-1));
-        display.addView(heading,new LayoutParams(-1,dp(29)));
-        display.addView(rule(),new LayoutParams(-1,dp(1)));
-        // The answer sits on top, what is being typed directly below it, then the tape.
-        kind=label("",Type.CAPTION,MUTED,semibold); kind.setGravity(Gravity.BOTTOM);
-        display.addView(kind,new LayoutParams(-1,dp(22)));
+        // Left: the result over the tape. Right: what is being typed over the keys.
+        LinearLayout left=column(),right=column();
+        LinearLayout result=column(); result.setPadding(dp(Md.PAD),dp(8),dp(Md.PAD),dp(8)); result.setBackground(rounded(PANEL));
+        kind=label("",Type.CAPTION,MUTED,semibold);
+        result.addView(kind,new LayoutParams(-1,dp(20)));
         metricResult=label("",Type.HEADLINE,WHITE,semibold); imperialResult=label("",Type.HEADLINE,WHITE,semibold);
-        for(TextView result:new TextView[]{metricResult,imperialResult}) {
-            result.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL); fit(result,(int)Type.HEADLINE);
-            result.setOnClickListener(v->copy(result));
+        for(TextView line:new TextView[]{metricResult,imperialResult}) {
+            line.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL); fit(line,(int)Type.HEADLINE);
+            line.setOnClickListener(v->copy(line));
         }
-        display.addView(metricResult,new LayoutParams(-1,dp(42)));
-        display.addView(rule(),new LayoutParams(-1,dp(1)));
-        display.addView(imperialResult,new LayoutParams(-1,dp(42)));
-        display.addView(rule(),new LayoutParams(-1,dp(1)));
-        entry=right("",Type.HEADLINE,SECONDARY,mono); entry.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-        // A long expression wraps and shrinks inside a fixed height instead of pushing the tape down.
-        entry.setMaxLines(3); shrink(entry,(int)Type.HEADLINE);
-        display.addView(entry,new LayoutParams(-1,dp(42)));
-        display.addView(rule(),new LayoutParams(-1,dp(1)));
+        result.addView(metricResult,new LayoutParams(-1,0,1));
+        result.addView(rule(),new LayoutParams(-1,dp(1)));
+        result.addView(imperialResult,new LayoutParams(-1,0,1));
+        left.addView(result,new LayoutParams(-1,dp(TOP)));
+
+        LinearLayout record=column(); record.setPadding(dp(Md.PAD),dp(4),dp(Md.PAD),dp(4)); record.setBackground(rounded(PANEL));
+        LinearLayout heading=new LinearLayout(context);
+        heading.addView(label("Tape",Type.TITLE,WHITE,semibold),new LayoutParams(0,-1,1));
+        MaterialButton clear=Md.button(context,0,LINK); clearTape=clear;
+        clear.setText("Clear tape"); clear.setTextSize(Type.BODY); clear.setTypeface(medium); clear.setPadding(dp(8),0,0,0);
+        android.graphics.drawable.Drawable trash=context.getDrawable(getResources().getIdentifier("ic_trash","drawable",context.getPackageName())).mutate();
+        clear.setIcon(trash); clear.setIconTint(ColorStateList.valueOf(LINK)); clear.setIconSize(dp(15)); clear.setIconPadding(dp(6));
+        clear.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+        clearTape.setOnClickListener(v->confirmClear());
+        LayoutParams clearSize=new LayoutParams(-2,-1); clearSize.setMargins(dp(8),0,0,0);
+        heading.addView(clearTape,clearSize);
+        record.addView(heading,new LayoutParams(-1,dp(32)));
         tape=column();
         tapeScroll=new ScrollView(context); tapeScroll.setVerticalScrollBarEnabled(false); tapeScroll.setFillViewport(true);
         tapeScroll.addView(tape);
-        display.addView(tapeScroll,new LayoutParams(-1,0,1));
-        addView(display,new LayoutParams(0,-1,11));
+        record.addView(tapeScroll,new LayoutParams(-1,0,1));
+        LayoutParams recordSize=new LayoutParams(-1,0,1); recordSize.setMargins(0,dp(Md.GAP),0,0);
+        left.addView(record,recordSize);
+        // Keys stand 2dp inside their frames; the cards line up with what is seen of them.
+        LayoutParams leftSize=new LayoutParams(0,-1,11); leftSize.setMargins(0,dp(2),dp(Md.GAP-2),dp(2));
+        addView(left,leftSize);
+
+        LinearLayout input=column(); input.setPadding(dp(Md.PAD),dp(8),dp(Md.PAD),dp(8)); input.setBackground(rounded(PANEL));
+        input.addView(label("ARCHI CALC",Type.CAPTION,MUTED,semibold),new LayoutParams(-1,dp(20)));
+        entry=right("",Type.DISPLAY,WHITE,mono);
+        // A long expression wraps and shrinks inside its box.
+        entry.setMaxLines(3); shrink(entry,(int)Type.DISPLAY);
+        input.addView(entry,new LayoutParams(-1,0,1));
+        LayoutParams inputSize=new LayoutParams(-1,dp(TOP)); inputSize.setMargins(dp(2),dp(2),dp(2),dp(Md.GAP-2));
+        right.addView(input,inputSize);
+        LinearLayout pad=new LinearLayout(context);
 
         LinearLayout digits=column();
         for(String[] keys:new String[][]{{"7","8","9"},{"4","5","6"},{"1","2","3"},{"0","."}}) {
             LinearLayout row=new LinearLayout(context);
-            for(String name:keys) row.addView(key(name),new LayoutParams(0,-1,name.equals("0")?2:1));
+            for(String name:keys) row.addView(Md.framed(key(name)),new LayoutParams(0,-1,name.equals("0")?2:1));
             digits.addView(row,new LayoutParams(-1,0,1));
         }
-        LayoutParams digitSize=new LayoutParams(0,-1,9); digitSize.setMargins(dp(6),0,0,0);
-        addView(digits,digitSize);
+        pad.addView(digits,new LayoutParams(0,-1,3));
         LinearLayout pairs=column();
         for(String[] pair:new String[][]{{"ft","in"},{"(",")"},{"÷","×"},{"−","+"}}) {
             LinearLayout row=new LinearLayout(context);
-            for(String name:pair) row.addView(key(name),new LayoutParams(0,-1,1));
+            for(String name:pair) row.addView(Md.framed(key(name)),new LayoutParams(0,-1,1));
             pairs.addView(row,new LayoutParams(-1,0,1));
         }
-        addView(pairs,new LayoutParams(0,-1,6));
+        pad.addView(pairs,new LayoutParams(0,-1,2));
         LinearLayout actions=column();
-        actions.addView(key("C"),new LayoutParams(-1,0,1));
-        actions.addView(key("⌫"),new LayoutParams(-1,0,1));
-        actions.addView(key("="),new LayoutParams(-1,0,2));
-        addView(actions,new LayoutParams(0,-1,3));
+        actions.addView(Md.framed(key("C")),new LayoutParams(-1,0,1));
+        actions.addView(Md.framed(key("⌫")),new LayoutParams(-1,0,1));
+        actions.addView(Md.framed(key("=")),new LayoutParams(-1,0,2));
+        pad.addView(actions,new LayoutParams(0,-1,1));
+        right.addView(pad,new LayoutParams(-1,0,1));
+        addView(right,new LayoutParams(0,-1,14));
         show();
     }
 
-    /** Styled like the other screens' dialogs, and keeps the system bars hidden afterwards. */
     private void confirmClear() {
-        AlertDialog dialog=new AlertDialog.Builder(getContext()).setTitle("Clear the tape?")
-            .setMessage("All saved lines are removed.").setNegativeButton("Keep",null)
-            .setPositiveButton("Clear",(closed,which)->{data.edit().remove("history").apply();show();}).create();
-        dialog.show();
-        if(dialog.getWindow()!=null) dialog.getWindow().setBackgroundDrawable(new ColorDrawable(DIGIT));
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(SECONDARY);
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(CLEAR_TEXT);
-        dialog.setOnDismissListener(closed->getRootView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY));
+        Popup.confirm((android.app.Activity)getContext(),"Clear the tape?","All saved lines are removed.","Keep","Clear",
+            ()->{data.edit().remove("history").apply();show();});
     }
     private LinearLayout column() { LinearLayout view=new LinearLayout(getContext()); view.setOrientation(VERTICAL); return view; }
     private View rule() { View view=new View(getContext()); view.setBackgroundColor(BORDER); return view; }
     private Typeface face(int weight) {
-        return new Typeface.Builder(getContext().getAssets(),"IBMPlexSans.ttf").setFontVariationSettings("'wght' "+weight).build();
+        return Md.font(weight);
     }
     private int dp(float value) { return Math.round(value*getResources().getDisplayMetrics().density); }
     private GradientDrawable rounded(int color) {
-        GradientDrawable shape=new GradientDrawable(); shape.setColor(color); shape.setCornerRadius(dp(4));
+        GradientDrawable shape=new GradientDrawable(); shape.setColor(color); shape.setCornerRadius(dp(Md.CORNER));
         return shape;
     }
     private TextView label(String value,float size,int color,Typeface font) {
@@ -150,9 +154,8 @@ final class CalculatorView extends LinearLayout {
         String face=name.equals("ft")?"′ ft":name.equals("in")?"″ in":name;
         int text=operator?OPERATOR_TEXT:name.equals("C")?CLEAR_TEXT:WHITE;
         int color=name.equals("=")?EQUALS:unit?UNIT:number?DIGIT:FUNCTION;
-        TextView key=label(face,Type.HEADLINE,text,number?regular:medium);
-        key.setGravity(Gravity.CENTER);
-        key.setBackground(new InsetDrawable(new RippleDrawable(ColorStateList.valueOf(0x55ffffff),rounded(color),null),dp(2)));
+        TextView key=Md.button(getContext(),color,text);
+        key.setText(face); key.setTextSize(Type.HEADLINE); key.setTypeface(number?regular:medium); key.setIncludeFontPadding(false);
         key.setContentDescription(name.equals("ft")?"Feet":name.equals("in")?"Inches":name.equals("⌫")?"Delete":name.equals("C")?"Clear":name.equals("=")?"Equals":name);
         key.setOnClickListener(view->{ view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); press(name); });
         return key;
@@ -187,7 +190,7 @@ final class CalculatorView extends LinearLayout {
         if(result.getText().length()==0 || expression.length()==0) return;
         ClipboardManager clipboard=(ClipboardManager)getContext().getSystemService(Context.CLIPBOARD_SERVICE);
         clipboard.setPrimaryClip(ClipData.newPlainText("Archi Calc",result.getText()));
-        Toast.makeText(getContext(),"Copied "+result.getText(),Toast.LENGTH_SHORT).show();
+        Md.toast(this,"Copied "+result.getText());
     }
 
     private void show() {
@@ -195,7 +198,11 @@ final class CalculatorView extends LinearLayout {
         entry.setText(expression.length()==0?"0":expression);
         kind.setTextColor(MUTED);
         answer=""; metricResult.setText(""); imperialResult.setText("");
-        if(expression.length()==0) { kind.setText("READY · BARE NUMBERS ARE METRES"); return; }
+        if(expression.length()==0) {
+            kind.setText(""); metricResult.setText("0 m"); imperialResult.setText("0 ft");
+            metricResult.setTextColor(Md.OUTLINE); imperialResult.setTextColor(Md.OUTLINE);
+            return;
+        }
         try {
             ArchiCalc.Measure result=ArchiCalc.measure(expression.toString());
             String metric=ArchiCalc.number(result.metric)+" "+result.metricUnit();

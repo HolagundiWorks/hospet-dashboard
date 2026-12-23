@@ -20,7 +20,7 @@ final class SunPathDiagram {
     private static final int GROUND=0xfff4f4f4, OUTLINE=0xff8d8d8d, GRID=0xffc6c6c6;
     private static final int ROOF=0xffffffff, EAST_WALL=0xffc6c6c6, NORTH_WALL=0xffe0e0e0;
     private static final int SUN=0xfff1c21b;
-    private static final float ORIGIN_X=318, ORIGIN_Y=565, SUN_RADIUS=6, GROUND_RADIUS=4.8f;
+    private static final float ORIGIN_X=318, ORIGIN_Y=609, SUN_RADIUS=6, GROUND_RADIUS=4.8f;
     private static final double SIN=.5, COS=Math.sqrt(3)/2;
     private static final Box[] BUILDINGS=BuildingWindFlow.MODEL;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -82,7 +82,7 @@ final class SunPathDiagram {
         boolean daylight=index>=0 && index<sunDirections.length && minute<sunset;
         night=!daylight;
         SkyProjection.Horizontal sun=daylight?sunDirections[index]:null;
-        canvas.save(); canvas.clipRect(32,395,608,634);
+        canvas.save(); canvas.clipRect(22,438,615,682);
 
         paint.setStyle(Paint.Style.STROKE); paint.setColor(night?0xff525252:0xffb28600); paint.setStrokeWidth(1.8f);
         paint.setPathEffect(dotted); canvas.drawPath(trajectory,paint); paint.setPathEffect(null);
@@ -108,10 +108,10 @@ final class SunPathDiagram {
         int index=minute-sunrise;
         boolean daylight=index>=0 && index<sunDirections.length && minute<sunset;
         night=!daylight;
-        canvas.save(); canvas.clipRect(32,395,608,634);
+        canvas.save(); canvas.clipRect(22,438,615,682);
         if(Double.isFinite(windFromDegrees) && Double.isFinite(windSpeed) && windSpeed>0) {
             // Composite the entire airflow layer at 50% opacity, including intersections and heads.
-            canvas.saveLayerAlpha(32,395,608,634,128);
+            canvas.saveLayerAlpha(22,438,615,682,128);
             windArrows(canvas,windFromDegrees,windSpeed,temperature,elapsedMillis);
             canvas.restore();
         } else lastWindFrame=0;
@@ -280,10 +280,8 @@ final class SunPathDiagram {
         float dx=edge.x-ORIGIN_X,dy=edge.y-ORIGIN_Y;
         float length=(float)Math.hypot(dx,dy);
         float x=edge.x+13*dx/length,y=edge.y+13*dy/length;
-        paint.setColor(0xffc6c6c6); paint.setTextSize(15); paint.setStyle(Paint.Style.FILL);
-        paint.setShadowLayer(2.5f,0,0,0xff000000);
+        paint.setColor(0xffc6c6c6); paint.setTextSize(15); paint.setTypeface(Md.font(500)); paint.setStyle(Paint.Style.FILL);
         paint.setTextAlign(Paint.Align.CENTER); canvas.drawText(label,x,y+5,paint); paint.setTextAlign(Paint.Align.LEFT);
-        paint.clearShadowLayer();
     }
 
     private static Path face(double... coordinates) {

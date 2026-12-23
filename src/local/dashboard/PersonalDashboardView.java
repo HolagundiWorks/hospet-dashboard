@@ -1,9 +1,8 @@
 package local.dashboard;
 
+import com.google.android.material.checkbox.MaterialCheckBox;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.app.DatePickerDialog;
-import android.app.TimePickerDialog;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -16,7 +15,6 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 
 import java.time.Instant;
@@ -29,9 +27,9 @@ import java.util.Locale;
 /** The local-first Plan and Health screens. */
 final class PersonalDashboardView extends LinearLayout {
     enum Page { PLAN, HEALTH }
-    private static final int BLACK=0xff000000, WHITE=0xfff4f4f4, SECONDARY=0xffc1c7cd;
-    private static final int MUTED=0xffa2a9b0, BORDER=0xff4d5358, LAYER=0xff262626;
-    private static final int BLUE=0xff4589ff, CYAN=0xff33b1ff, GREEN=0xff6fdc8c;
+    private static final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT;
+    private static final int MUTED=Md.OUTLINE, BORDER=Md.OUTLINE_VARIANT, LAYER=Md.CONTAINER_HIGH;
+    private static final int BLUE=Md.PRIMARY, CYAN=Md.PRIMARY, GREEN=Md.SUCCESS;
     private static final DateTimeFormatter TIME=DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH);
     private static final DateTimeFormatter EVENT=DateTimeFormatter.ofPattern("EEE, dd MMM · h:mm a",Locale.ENGLISH);
     private static final int DIAL_SIZE=248;
@@ -50,61 +48,58 @@ final class PersonalDashboardView extends LinearLayout {
         super(activity);
         this.activity=activity; data=new PersonalData(activity);
         regular=face(400); medium=face(500); semibold=face(600);
-        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(17),dp(9),dp(17),dp(9));
-        LinearLayout header=row();
+        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(8),dp(8),dp(4),dp(8));
+        LinearLayout header=row(); header.setPadding(dp(Md.PAD),0,dp(Md.PAD),0); card(header);
         TextView title=label(page==Page.PLAN?"PLAN / IST":"HEALTH / IST",Type.HEADER,WHITE,semibold);
-        header.addView(title,new LayoutParams(dp(133),-1));
+        header.addView(title,new LayoutParams(-2,-1));
+        android.widget.FrameLayout middle=new android.widget.FrameLayout(activity);
         prompt=label("",Type.HEADER,CYAN,semibold); prompt.setGravity(Gravity.CENTER);
         prompt.setOnClickListener(v->{
             if(HydrationReminder.promptActive(activity)) HydrationReminder.logGlass(activity,true);
             else WellnessReminder.dismiss(activity);
             updateClock();
         });
-        header.addView(prompt,new LayoutParams(0,-1,1));
+        if(page==Page.PLAN) {
+            // The day in one line, in the top bar; a reminder takes its place while there is one.
+            briefing=label("",Type.BODY,SECONDARY,regular); briefing.setSingleLine(true); briefing.setEllipsize(TextUtils.TruncateAt.END);
+            middle.addView(briefing,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        }
+        middle.addView(prompt,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        LayoutParams between=new LayoutParams(0,-1,1); between.setMargins(dp(24),0,dp(16),0);
+        header.addView(middle,between);
         headerTime=label("",Type.HEADER,SECONDARY,medium); headerTime.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-        header.addView(headerTime,new LayoutParams(dp(185),-1));
-        addView(header,new LayoutParams(-1,dp(34)));
-        addView(rule(false),new LayoutParams(-1,dp(1)));
+        header.addView(headerTime,new LayoutParams(-2,-1));
+        addView(header,spaced(-1,dp(Md.BAR),0));
 
         agendaCountdown=label("",Type.HEADLINE,CYAN,semibold);
         wellnessNext=label("",Type.CAPTION,MUTED,regular);
         LinearLayout columns=row();
         if(page==Page.PLAN) {
-            briefing=label("",Type.BODY,SECONDARY,regular); briefing.setSingleLine(true); briefing.setEllipsize(TextUtils.TruncateAt.END);
-            briefing.setPadding(dp(13),0,dp(13),0);
-            addView(briefing,new LayoutParams(-1,dp(30)));
-            addView(rule(false),new LayoutParams(-1,dp(1)));
             pomodoro=new PomodoroView(activity,this::updateClock);
             // Daily focus down the left; tasks above follow-ups and site visits on the right.
-            LinearLayout focus=column(); focus.setPadding(dp(13),dp(8),dp(13),dp(5));
-            focus.addView(icon(label("Daily focus",Type.TITLE,WHITE,semibold),"carbon_timer",CYAN),new LayoutParams(-1,dp(29)));
+            LinearLayout focus=column(); focus.setPadding(dp(Md.PAD),dp(4),dp(Md.PAD),dp(Md.PAD)); card(focus);
+            focus.addView(icon(label("Daily focus",Type.TITLE,WHITE,semibold),"carbon_timer",CYAN),new LayoutParams(-1,dp(32)));
             LinearLayout stage=column(); stage.setGravity(Gravity.CENTER);
             stage.addView(pomodoro,new LayoutParams(dp(DIAL_SIZE),dp(DIAL_SIZE)));
             focus.addView(stage,new LayoutParams(-1,0,1));
-            columns.addView(focus,new LayoutParams(dp(DIAL_SIZE+26),-1));
-            columns.addView(rule(true),new LayoutParams(dp(1),-1));
+            columns.addView(focus,spaced(dp(DIAL_SIZE+2*Md.PAD),-1,0));
             LinearLayout right=column(),upper=row(),lower=row();
             tasksBody=section(upper,"Tasks","+",()->editTask(null));
-            right.addView(upper,new LayoutParams(-1,dp(152)));
-            right.addView(rule(false),new LayoutParams(-1,dp(1)));
+            right.addView(upper,new LayoutParams(-1,0,1));
             followBody=section(lower,"Follow-up","+",()->editFollowUp(null));
-            lower.addView(rule(true),new LayoutParams(dp(1),-1));
-            agendaBody=section(lower,"Site visits & meetings","+",()->editAppointment(null));
+            agendaBody=section(lower,"Site visits/meetings","+",()->editAppointment(null));
             right.addView(lower,new LayoutParams(-1,0,1));
             columns.addView(right,new LayoutParams(0,-1,1));
         } else {
             // Daily actions across the top, most frequent first; reminder settings sit quietly underneath.
             hydrationBody=section(columns,"Hydration","",null);
-            columns.addView(rule(true),new LayoutParams(dp(1),-1));
             breathingButtons(section(columns,"Breathing","",null));
-            columns.addView(rule(true),new LayoutParams(dp(1),-1));
             soundDial(section(columns,"Sounds","Credits",this::soundCredits));
         }
         addView(columns,new LayoutParams(-1,0,1));
         if(page==Page.HEALTH) {
-            addView(rule(false),new LayoutParams(-1,dp(1)));
-            wellnessBody=row(); wellnessBody.setPadding(dp(13),dp(6),0,0);
-            addView(wellnessBody,new LayoutParams(-1,dp(64)));
+            wellnessBody=row(); wellnessBody.setPadding(dp(Md.PAD),0,dp(Md.PAD),0); card(wellnessBody);
+            addView(wellnessBody,spaced(-1,dp(62),0));
         }
         refresh();
     }
@@ -122,7 +117,7 @@ final class PersonalDashboardView extends LinearLayout {
         ModeDial dial=new ModeDial(activity,"breathing",patterns.length,DIAL_ACCENTS,arcs,
             i->patterns[i].title+" · "+patterns[i].minutes+" min",i->"ic_breathe",
             i->{},i->BreathingSession.show(activity,patterns[i]));
-        body.addView(dial,new LayoutParams(-1,dp(236)));
+        body.addView(dial,new LayoutParams(-1,dp(216)));
     }
 
     /** Music: tap to play or stop, swipe to change, even while it plays. */
@@ -136,7 +131,7 @@ final class PersonalDashboardView extends LinearLayout {
             i->{ if(AmbientPlayer.playing()!=null) AmbientPlayer.play(activity,modes[i]); },
             i->{ if(AmbientPlayer.playing()==modes[i]) AmbientPlayer.stop(); else AmbientPlayer.play(activity,modes[i]); });
         AmbientPlayer.onStopped(dial::refresh);
-        body.addView(dial,new LayoutParams(-1,dp(236)));
+        body.addView(dial,new LayoutParams(-1,dp(216)));
     }
     /** The music's licence asks for its author to be named where it is used. */
     private void soundCredits() {
@@ -145,7 +140,7 @@ final class PersonalDashboardView extends LinearLayout {
         for(AmbientPlayer.Track track:AmbientPlayer.Track.values()) pieces.append(pieces.length()==0?"“":", “").append(track.piece).append('”');
         lineText(body,pieces+" by Kevin MacLeod (incompetech.com).",Type.BODY,WHITE);
         lineText(body,"Licensed under Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0.",Type.BODY,SECONDARY);
-        dialog("Music credits",body,null,null);
+        Popup.show(activity,"Music credits",body,560,Popup.close("Close"));
     }
 
     /** Puts an icon in front of a label, sized to sit with its text. */
@@ -161,38 +156,53 @@ final class PersonalDashboardView extends LinearLayout {
             case "Breathing": return "ic_breathe";
             case "Sounds": return "ic_sound";
             case "Tasks": return "carbon_checkmark";
-            case "Site visits & meetings": return "carbon_location";
+            case "Site visits/meetings": return "carbon_location";
             default: return "ic_followup";
         }
     }
 
     private Typeface face(int weight) {
-        return new Typeface.Builder(activity.getAssets(),"IBMPlexSans.ttf").setFontVariationSettings("'wght' "+weight).build();
+        return Md.font(weight);
     }
     private int dp(float value) { return Math.round(value*getResources().getDisplayMetrics().density); }
     private LinearLayout column() { LinearLayout view=new LinearLayout(activity); view.setOrientation(VERTICAL); return view; }
     private LinearLayout row() { LinearLayout view=new LinearLayout(activity); view.setGravity(Gravity.CENTER_VERTICAL); return view; }
-    private View rule(boolean vertical) { View view=new View(activity); view.setBackgroundColor(BORDER); return view; }
+    private void card(View view) { view.setBackground(Md.shape(activity,Md.CONTAINER)); }
+    /** Half of Md.GAP on every side; the screen's own padding makes up the rest of the margin. */
+    private LayoutParams spaced(int width,int height,float weight) {
+        LayoutParams size=new LayoutParams(width,height,weight); size.setMargins(dp(4),dp(4),dp(4),dp(4));
+        return size;
+    }
     private TextView label(String value,float size,int color,Typeface font) {
         TextView text=new TextView(activity); text.setText(value); text.setTextSize(size); text.setTextColor(color);
         text.setTypeface(font); text.setGravity(Gravity.CENTER_VERTICAL); text.setIncludeFontPadding(false);
         return text;
     }
     private TextView action(String value,Runnable click) {
-        TextView text=label(value,Type.BODY,BLUE,medium); text.setGravity(Gravity.CENTER);
-        text.setPadding(dp(8),0,dp(2),0); text.setOnClickListener(v->click.run());
+        TextView text=Md.button(activity,0,BLUE);
+        text.setText(value); text.setTextSize(Type.BODY); text.setTypeface(medium);
+        text.setPadding(dp(8),0,0,0); text.setOnClickListener(v->click.run());
         return text;
     }
     private LinearLayout section(LinearLayout parent,String title,String actionLabel,Runnable clicked) {
-        LinearLayout panel=column(); panel.setPadding(dp(13),dp(8),dp(13),dp(5));
+        LinearLayout panel=column(); panel.setPadding(dp(Md.PAD),dp(4),dp(Md.PAD),dp(10)); card(panel);
         LinearLayout heading=row();
-        heading.addView(icon(label(title,Type.TITLE,WHITE,semibold),sectionIcon(title),CYAN),new LayoutParams(0,dp(29),1));
-        if(clicked!=null) heading.addView(action(actionLabel,clicked),new LayoutParams(-2,dp(29)));
+        heading.addView(icon(label(title,Type.TITLE,WHITE,semibold),sectionIcon(title),CYAN),new LayoutParams(0,dp(32),1));
+        if(clicked!=null) {
+            TextView button=action(actionLabel,clicked);
+            boolean add=actionLabel.equals("+");
+            button.setContentDescription(add?"Add to "+title:title+" "+actionLabel);
+            if(add) { button.setTextSize(Type.TITLE); button.setPadding(0,0,0,0); button.setBackgroundTintList(ColorStateList.valueOf(Md.CONTAINER_HIGHEST)); }
+            // As far from the card's side as everything else in it.
+            LayoutParams place=new LayoutParams(add?dp(32):-2,dp(28)); place.setMargins(dp(4),0,0,0);
+            heading.addView(button,place);
+        }
+
         panel.addView(heading);
         LinearLayout body=column();
         ScrollView scroll=new ScrollView(activity); scroll.setVerticalScrollBarEnabled(false); scroll.addView(body);
         panel.addView(scroll,new LayoutParams(-1,0,1));
-        parent.addView(panel,new LayoutParams(0,-1,1));
+        parent.addView(panel,spaced(0,-1,1));
         return body;
     }
     private void lineText(LinearLayout parent,String value,float size,int color) {
@@ -216,7 +226,7 @@ final class PersonalDashboardView extends LinearLayout {
             if(nextAppointment.time<System.currentTimeMillis()) renderAgenda();
             else agendaCountdown.setText(minutes>=1440?minutes/1440+"d "+minutes%1440/60+"h":minutes>=60?minutes/60+"h "+minutes%60+"m":minutes+" min");
         }
-        if(briefing!=null) briefing.setText(briefingText(now));
+        if(briefing!=null) { briefing.setText(briefingText(now)); briefing.setVisibility(notice.isEmpty()?VISIBLE:INVISIBLE); }
         if(pomodoro!=null) pomodoro.update();
         if(wellnessBody!=null) {
             if(!renderedWater.equals(water())) renderHydration();
@@ -241,8 +251,9 @@ final class PersonalDashboardView extends LinearLayout {
         water.show(glasses,goal);
         water.setOnClickListener(v->{HydrationReminder.logGlass(activity,false);renderHydration();});
         LinearLayout stage=column(); stage.setGravity(Gravity.CENTER);
+        stage.setPadding(0,0,0,dp(16));  // level with the dials, which leave room for a caption
         stage.addView(water,new LayoutParams(dp(113),dp(113)));
-        hydrationBody.addView(stage,new LayoutParams(-1,dp(236)));
+        hydrationBody.addView(stage,new LayoutParams(-1,dp(216)));
     }
     private void renderAgenda() {
         agendaBody.removeAllViews(); nextAppointment=null;
@@ -264,7 +275,7 @@ final class PersonalDashboardView extends LinearLayout {
         }
     }
     private CheckBox check(boolean done,boolean enabled,Runnable changed) {
-        CheckBox checkbox=new CheckBox(activity); checkbox.setChecked(done); checkbox.setEnabled(enabled);
+        CheckBox checkbox=new MaterialCheckBox(activity); checkbox.setChecked(done); checkbox.setEnabled(enabled);
         checkbox.setButtonTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{BLUE,MUTED}));
         checkbox.setPadding(0,0,0,0); checkbox.setOnCheckedChangeListener((button,checked)->changed.run());
         return checkbox;
@@ -298,7 +309,7 @@ final class PersonalDashboardView extends LinearLayout {
         heading.addView(label("Reminders",Type.BODY,SECONDARY,semibold));
         wellnessNext.setSingleLine(true); wellnessNext.setPadding(0,dp(4),0,0);
         heading.addView(wellnessNext);
-        wellnessBody.addView(heading,new LayoutParams(dp(176),-1));
+        wellnessBody.addView(heading,new LayoutParams(0,-1,.8f));
         for(int i=0;i<WellnessSchedule.LABELS.length;i++) {
             final int kind=i;
             LinearLayout entry=row(),text=column();
@@ -308,42 +319,43 @@ final class PersonalDashboardView extends LinearLayout {
             times.setSingleLine(true); times.setEllipsize(TextUtils.TruncateAt.END);
             text.addView(times);
             entry.addView(text,new LayoutParams(0,-2,1));
-            Switch toggle=new Switch(activity); toggle.setChecked(WellnessReminder.enabled(activity,i));
+            MaterialSwitch toggle=new MaterialSwitch(activity); Md.style(toggle); toggle.setChecked(WellnessReminder.enabled(activity,i));
             toggle.setContentDescription("Enable "+WellnessSchedule.LABELS[i]+" reminders");
-            toggle.setThumbTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{BLUE,MUTED}));
-            toggle.setTrackTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{0xff0f62fe,BORDER}));
             toggle.setOnCheckedChangeListener((button,checked)->{WellnessReminder.setEnabled(activity,kind,checked);updateClock();});
             entry.addView(toggle,new LayoutParams(-2,dp(48)));
-            LayoutParams size=new LayoutParams(0,-1,1); size.setMargins(dp(8),0,dp(4),0);
-            wellnessBody.addView(entry,size);
+            // A hairline between them keeps each switch with its own reminder.
+            View line=new View(activity); line.setBackgroundColor(Md.OUTLINE_VARIANT);
+            LayoutParams hair=new LayoutParams(dp(1),dp(32)); hair.setMargins(dp(Md.PAD),0,dp(Md.PAD),0);
+            wellnessBody.addView(line,hair);
+            wellnessBody.addView(entry,new LayoutParams(0,-1,1));
+
         }
-    }    private EditText input(String value,String hint,boolean multiline) {
-        EditText edit=new EditText(activity); edit.setText(value); edit.setHint(hint);
-        edit.setTextColor(WHITE); edit.setHintTextColor(MUTED); edit.setTypeface(regular); edit.setTextSize(Type.BODY);
-        edit.setBackgroundTintList(ColorStateList.valueOf(BLUE));
-        edit.setSingleLine(!multiline);
-        if(multiline) { edit.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES); edit.setMinLines(3); edit.setGravity(Gravity.TOP); }
-        return edit;
-    }
-    private LinearLayout dialogBody() { LinearLayout body=column(); body.setPadding(dp(22),dp(9),dp(22),dp(9)); return body; }
+    }    private LinearLayout dialogBody() { return column(); }
     private interface Save { boolean save(); }
-    private void dialog(String title,LinearLayout body,Save save,Runnable delete) {
-        ScrollView scroll=new ScrollView(activity); scroll.addView(body);
-        AlertDialog.Builder builder=new AlertDialog.Builder(activity).setTitle(title).setView(scroll).setNegativeButton("Close",null);
-        if(save!=null) builder.setPositiveButton("Save",null);
-        if(delete!=null) builder.setNeutralButton("Delete",(d,w)->{delete.run();refresh();});
-        AlertDialog dialog=builder.create(); dialog.show();
-        if(dialog.getWindow()!=null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(LAYER));
-            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        }
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(SECONDARY);
-        if(save!=null) {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(BLUE);
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{if(save.save()){dialog.dismiss();refresh();}});
-        }
-        if(delete!=null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(0xffff8389);
-        dialog.setOnDismissListener(d->activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY));
+    /** A full page for typing a name, over the app's own keyboard. `extra` sits between the field and the keys. */
+    private void entry(String title,String value,String hint,String missing,View extra,java.util.function.Predicate<String> save,Runnable delete) {
+        LinearLayout body=column();
+        EditText field=TextKeyboard.field(activity,value,hint);
+        body.addView(field,new LayoutParams(-1,dp(52)));
+        if(extra!=null) { LayoutParams size=new LayoutParams(-1,dp(44)); size.setMargins(0,dp(8),0,0); body.addView(extra,size); }
+        android.app.Dialog[] dialog=new android.app.Dialog[1];
+        Runnable commit=()->{
+            String typed=field.getText().toString().trim();
+            if(typed.isEmpty()) { field.setError(missing); return; }
+            if(save.test(typed)) { dialog[0].dismiss(); refresh(); }
+        };
+        TextKeyboard keyboard=new TextKeyboard(activity,()->field,"Save",commit);
+        // The keys keep their own height at the foot of the page.
+        body.addView(new View(activity),new LayoutParams(-1,0,1));
+        LayoutParams keys=new LayoutParams(-1,dp(TextKeyboard.HEIGHT)); keys.setMargins(-dp(2),dp(8),-dp(2),0);
+        body.addView(keyboard,keys);
+        java.util.List<Popup.Action> actions=new java.util.ArrayList<>();
+        if(delete!=null) actions.add(Popup.run("Delete",Popup.DANGER,()->{ delete.run(); refresh(); }));
+        actions.add(Popup.close("Close"));
+        actions.add(new Popup.Action("Save",Popup.FILLED,()->{ commit.run(); return false; }));
+        field.requestFocus();
+        dialog[0]=Popup.page(activity,title,body,actions.toArray(new Popup.Action[0]));
+        keyboard.follow();
     }
     private void editTask(PersonalData.Entry task) {
         editItem("task",task,value->data.task(task==null?null:task.id,value),()->data.removeTask(task.id));
@@ -352,37 +364,35 @@ final class PersonalDashboardView extends LinearLayout {
         editItem("follow-up",followUp,value->data.followUp(followUp==null?null:followUp.id,value),()->data.removeFollowUp(followUp.id));
     }
     private void editItem(String kind,PersonalData.Entry item,java.util.function.Consumer<String> store,Runnable delete) {
-        LinearLayout body=dialogBody(); EditText edit=input(item==null?"":item.text,"Describe the "+kind,false); body.addView(edit);
-        dialog((item==null?"New ":"Edit ")+kind,body,()->{
-            String value=edit.getText().toString().trim(); if(value.isEmpty()){edit.setError("Enter the "+kind);return false;}
-            store.accept(value); return true;
-        },item==null?null:delete);
+        entry((item==null?"New ":"Edit ")+kind,item==null?"":item.text,"Describe the "+kind,"Enter the "+kind,null,
+            value->{ store.accept(value); return true; },item==null?null:delete);
     }
     private static final class DateChoice {
         ZonedDateTime value;
         DateChoice(ZonedDateTime value){this.value=value;}
     }
-    private void dateControls(LinearLayout body,DateChoice choice,Runnable changed) {
+    private LinearLayout dateControls(DateChoice choice) {
         LinearLayout controls=row();
-        TextView date=action(choice.value.format(DateTimeFormatter.ofPattern("dd MMM yyyy")),()->{});
-        TextView time=action(TIME.format(choice.value),()->{});
-        date.setOnClickListener(v->new DatePickerDialog(activity,(picker,y,m,d)->{
-            choice.value=ZonedDateTime.of(LocalDate.of(y,m+1,d),choice.value.toLocalTime(),PersonalData.HOSPET);
-            date.setText(choice.value.format(DateTimeFormatter.ofPattern("dd MMM yyyy")));changed.run();
-        },choice.value.getYear(),choice.value.getMonthValue()-1,choice.value.getDayOfMonth()).show());
-        time.setOnClickListener(v->new TimePickerDialog(activity,(picker,h,m)->{
-            choice.value=choice.value.withHour(h).withMinute(m).withSecond(0).withNano(0);
-            time.setText(TIME.format(choice.value));changed.run();
-        },choice.value.getHour(),choice.value.getMinute(),false).show());
-        controls.addView(date,new LayoutParams(0,dp(44),1)); controls.addView(time,new LayoutParams(0,dp(44),1)); body.addView(controls);
+        DateTimeFormatter day=DateTimeFormatter.ofPattern("EEE, dd MMM yyyy");
+        TextView date=Popup.button(activity,choice.value.format(day),Popup.TONAL,()->{});
+        TextView time=Popup.button(activity,TIME.format(choice.value),Popup.TONAL,()->{});
+        date.setOnClickListener(v->DateTimePopup.date(activity,choice.value.toLocalDate(),picked->{
+            choice.value=ZonedDateTime.of(picked,choice.value.toLocalTime(),PersonalData.HOSPET);
+            date.setText(choice.value.format(day));
+        }));
+        time.setOnClickListener(v->DateTimePopup.time(activity,choice.value.toLocalTime(),picked->{
+            choice.value=choice.value.withHour(picked.getHour()).withMinute(picked.getMinute()).withSecond(0).withNano(0);
+            time.setText(TIME.format(choice.value));
+        }));
+        controls.addView(date,new LayoutParams(0,-1,1));
+        LayoutParams second=new LayoutParams(0,-1,1); second.setMargins(dp(8),0,0,0);
+        controls.addView(time,second);
+        return controls;
     }
     private void editAppointment(PersonalData.Entry entry) {
-        LinearLayout body=dialogBody(); EditText title=input(entry==null?"":entry.text,"Site or meeting",false);body.addView(title);
         DateChoice date=new DateChoice(entry==null?ZonedDateTime.now(PersonalData.HOSPET).plusHours(1).withSecond(0).withNano(0):Instant.ofEpochMilli(entry.time).atZone(PersonalData.HOSPET));
-        dateControls(body,date,()->{});
-        dialog(entry==null?"New site visit or meeting":"Edit site visit or meeting",body,()->{
-            String value=title.getText().toString().trim(); if(value.isEmpty()){title.setError("Enter a title");return false;}
-            data.appointment(entry==null?null:entry.id,value,date.value.toInstant().toEpochMilli());return true;
-        },entry==null?null:()->data.removeAppointment(entry.id));
+        entry(entry==null?"New site visit or meeting":"Edit site visit or meeting",entry==null?"":entry.text,"Site or meeting","Enter a title",
+            dateControls(date),value->{ data.appointment(entry==null?null:entry.id,value,date.value.toInstant().toEpochMilli()); return true; },
+            entry==null?null:()->data.removeAppointment(entry.id));
     }
 }

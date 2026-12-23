@@ -22,7 +22,7 @@ import java.util.function.IntFunction;
  * Swipe to change the selection; tap to act on it.
  */
 final class ModeDial extends View {
-    private static final int WHITE=0xfff4f4f4;
+    private static final int WHITE=Md.ON_SURFACE;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Typeface semibold;
     private final SharedPreferences data;
@@ -47,7 +47,7 @@ final class ModeDial extends View {
         super(context);
         this.key=key; this.count=count; this.accents=accents; this.arcs=arcs; this.caption=caption; this.icon=icon;
         this.changed=changed; this.tapped=tapped;
-        semibold=new Typeface.Builder(context.getAssets(),"IBMPlexSans.ttf").setFontVariationSettings("'wght' 600").build();
+        semibold=Md.font(600);
         data=context.getSharedPreferences("dials",Context.MODE_PRIVATE);
         setClickable(true); setFocusable(true);
         selected=Math.floorMod(data.getInt(key,0),count);
@@ -106,7 +106,7 @@ final class ModeDial extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         float density=getResources().getDisplayMetrics().density;
-        float x=getWidth()/2f,y=getHeight()/2f,outer=75*density;
+        float x=getWidth()/2f,y=getHeight()/2f-8*density,outer=75*density;
         paint.setStyle(Paint.Style.STROKE);
         int lit=selected*arcs.length/count;
         for(int i=0;i<arcs.length;i++) {

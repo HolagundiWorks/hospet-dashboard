@@ -15,7 +15,7 @@ import java.util.Locale;
 
 /** Daily focus: the Pomodoro dial (drag to set, tap to start or pause, double-tap to reset) with a ring of the day's sessions inside it. */
 final class PomodoroView extends View {
-    private static final int WHITE=0xfff4f4f4, SECONDARY=0xffc1c7cd, TRACK=0xff262626, INFO=0xff4589ff, SUCCESS=0xff6fdc8c;
+    private static final int WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, TRACK=Md.CONTAINER_HIGH, INFO=Md.PRIMARY, SUCCESS=Md.SUCCESS;
 
     private static final int DAILY_SESSIONS=8;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -29,8 +29,8 @@ final class PomodoroView extends View {
     PomodoroView(Context context,Runnable changed) {
         super(context);
         this.changed=changed;
-        mono=Typeface.createFromAsset(context.getAssets(),"IBMPlexMono-Regular.ttf");
-        regular=new Typeface.Builder(context.getAssets(),"IBMPlexSans.ttf").setFontVariationSettings("'wght' 400").build();
+        mono=Md.font(400);
+        regular=Md.font(400);
         setClickable(true); setFocusable(true);
         taps=new GestureDetector(context,new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent event) { return true; }
@@ -141,7 +141,7 @@ final class PomodoroView extends View {
         }
         paint.setStrokeWidth(6*unit); paint.setColor(TRACK);
         canvas.drawCircle(cx,cy,radius,paint);
-        paint.setColor(color); paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(color); paint.setStrokeCap(Paint.Cap.BUTT);
         canvas.drawArc(cx-radius,cy-radius,cx+radius,cy+radius,-90,sweep,false,paint);
         paint.setStrokeCap(Paint.Cap.BUTT); paint.setStyle(Paint.Style.FILL);
         double handle=Math.toRadians(sweep-90);

@@ -1,6 +1,6 @@
 package local.dashboard;
 
-/** The one type scale, in sp, shared by every screen and dialog. Text is IBM Plex Sans; Plex Mono is for running clocks and entry. */
+/** The one type scale, in sp, shared by every screen and dialog. Text is Google Sans Flex, the Material typeface. */
 final class Type {
     static final float CAPTION=11;   // times, hints, secondary details
     static final float BODY=13;      // list items and values

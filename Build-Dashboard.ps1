@@ -15,22 +15,59 @@ function Invoke-BuildTool($program, [string[]]$arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$program failed ($LASTEXITCODE)" }
 }
 
-$sources = @(Get-ChildItem -LiteralPath (Join-Path $project 'src') -Recurse -Filter '*.java' | ForEach-Object FullName)
-Invoke-BuildTool (Join-Path $jdk 'bin\javac.exe') (@('-encoding','UTF-8','-source','8','-target','8','-Xlint:-options','-classpath',$androidJar,'-d',$classes) + $sources)
-$classFiles = @(Get-ChildItem -LiteralPath $classes -Recurse -Filter '*.class' | ForEach-Object FullName)
-Invoke-BuildTool (Join-Path $buildTools 'd8.bat') (@('--lib',$androidJar,'--min-api','26','--output',$dex) + $classFiles)
+# Material Components and the AndroidX libraries they need, in tools\libs. Each is unpacked and compiled once.
+$libraries = Join-Path $out 'libs'
+New-Item -ItemType Directory -Force $libraries | Out-Null
+$jar = Join-Path $jdk 'bin\jar.exe'
+$aapt = Join-Path $buildTools 'aapt2.exe'
+$jars = @(); $resourceSets = @(); $packages = @()
+foreach ($library in Get-ChildItem -LiteralPath (Join-Path $tools 'libs') -File | Sort-Object Name) {
+    # Since Kotlin 1.8 the jdk7 and jdk8 jars are part of the standard library itself.
+    if ($library.Name -match '^kotlin-stdlib-jdk') { continue }
+    if ($library.Extension -eq '.jar') { $jars += $library.FullName; continue }
+    $unpacked = Join-Path $libraries $library.BaseName
+    $compiledSet = "$unpacked.zip"
+    if (-not (Test-Path -LiteralPath (Join-Path $unpacked 'AndroidManifest.xml'))) {
+        New-Item -ItemType Directory -Force $unpacked | Out-Null
+        Push-Location $unpacked
+        try { Invoke-BuildTool $jar @('xf', $library.FullName) } finally { Pop-Location }
+        # Resources for Android versions newer than the platform we build with cannot be linked, and the phone runs 12.
+        Get-ChildItem -Path (Join-Path $unpacked 'res') -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '-v(\d+)$' -and [int]$Matches[1] -gt 31 } | Remove-Item -Recurse -Force
+    }
+    $classesJar = Join-Path $unpacked 'classes.jar'
+    if (Test-Path -LiteralPath $classesJar) { $jars += $classesJar }
+    $packages += ([xml](Get-Content -LiteralPath (Join-Path $unpacked 'AndroidManifest.xml') -Raw)).manifest.package
+    $resources = Join-Path $unpacked 'res'
+    if ((Test-Path -LiteralPath $resources) -and (Get-ChildItem -LiteralPath $resources -Recurse -File)) {
+        if (-not (Test-Path -LiteralPath $compiledSet)) { Invoke-BuildTool $aapt @('compile','--dir',$resources,'-o',$compiledSet) }
+        $resourceSets += @('-R', $compiledSet)
+    }
+}
+
 $unsigned = Join-Path $out 'dashboard-unsigned.apk'
 $compiled = Join-Path $out 'resources.zip'
-Invoke-BuildTool (Join-Path $buildTools 'aapt2.exe') @('compile','--dir',(Join-Path $project 'res'),'-o',$compiled)
-Invoke-BuildTool (Join-Path $buildTools 'aapt2.exe') @('link','-I',$androidJar,'--manifest',(Join-Path $project 'AndroidManifest.xml'),'-A',(Join-Path $project 'assets'),'-R',$compiled,'-o',$unsigned)
-Invoke-BuildTool (Join-Path $jdk 'bin\jar.exe') @('uf',$unsigned,'-C',$dex,'classes.dex')
+$generated = Join-Path $out 'generated'
+Invoke-BuildTool $aapt @('compile','--dir',(Join-Path $project 'res'),'-o',$compiled)
+Invoke-BuildTool $aapt (@('link','--auto-add-overlay','-I',$androidJar,'--manifest',(Join-Path $project 'AndroidManifest.xml'),
+    '-A',(Join-Path $project 'assets'),'--java',$generated,'--extra-packages',($packages -join ':')) + $resourceSets + @('-R',$compiled,'-o',$unsigned))
+
+$sources = @(Get-ChildItem -LiteralPath (Join-Path $project 'src'), $generated -Recurse -Filter '*.java' | ForEach-Object FullName)
+$classpath = (@($androidJar) + $jars) -join ';'
+Invoke-BuildTool (Join-Path $jdk 'bin\javac.exe') (@('-encoding','UTF-8','-source','8','-target','8','-Xlint:-options','-classpath',$classpath,'-d',$classes) + $sources)
+# Jarred so that the thousands of class names do not overflow the command line.
+$appJar = Join-Path $out 'app-classes.jar'
+Invoke-BuildTool $jar @('cf',$appJar,'-C',$classes,'.')
+Remove-Item -Path (Join-Path $dex '*.dex') -ErrorAction SilentlyContinue
+Invoke-BuildTool (Join-Path $buildTools 'd8.bat') (@('--lib',$androidJar,'--min-api','26','--release','--output',$dex,$appJar) + $jars)
+Invoke-BuildTool $jar @('uf',$unsigned,'-C',$dex,'.')
 $aligned = Join-Path $out 'dashboard-aligned.apk'
 Invoke-BuildTool (Join-Path $buildTools 'zipalign.exe') @('-f','4',$unsigned,$aligned)
 $key = Join-Path $project 'dashboard-local.jks'
 if (-not (Test-Path -LiteralPath $key)) {
-    Invoke-BuildTool (Join-Path $jdk 'bin\keytool.exe') @('-genkeypair','-keystore',$key,'-alias','dashboard','-keyalg','RSA','-keysize','2048','-validity','10000','-storepass','android','-keypass','android','-dname','CN=Dinacharya')
+    Invoke-BuildTool (Join-Path $jdk 'bin\keytool.exe') @('-genkeypair','-keystore',$key,'-alias','dashboard','-keyalg','RSA','-keysize','2048','-validity','10000','-storepass','android','-keypass','android','-dname','CN=ARLU')
 }
-$apk = Join-Path $project 'Dinacharya.apk'
+$apk = Join-Path $project 'ARLU.apk'
 Invoke-BuildTool (Join-Path $buildTools 'apksigner.bat') @('sign','--ks',$key,'--ks-key-alias','dashboard','--ks-pass','pass:android','--key-pass','pass:android','--out',$apk,$aligned)
 Invoke-BuildTool (Join-Path $buildTools 'apksigner.bat') @('verify','--verbose',$apk)
 Get-Item -LiteralPath $apk | Select-Object FullName,Length

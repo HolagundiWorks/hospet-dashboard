@@ -11,7 +11,7 @@ import android.widget.TextView;
 
 /** One selection list row, full screen: three fields over the app's own keyboard. */
 final class SelectionEditor {
-    private static final int SECONDARY=0xffc1c7cd, BLUE=0xff4589ff, RED=0xffff8389;
+    private static final int SECONDARY=Md.ON_SURFACE_VARIANT, BLUE=Md.PRIMARY, RED=Md.ERROR;
 
     private SelectionEditor() { }
 
@@ -19,7 +19,7 @@ final class SelectionEditor {
     static Dialog show(Activity activity,int number,boolean adding,String[] row,MeasureEditor.Result result) {
         Dialog dialog=MeasureEditor.screen(activity);
         LinearLayout screen=new LinearLayout(activity); screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setBackgroundColor(0xff000000); screen.setPadding(dp(activity,9),dp(activity,7),dp(activity,9),dp(activity,7));
+        screen.setBackgroundColor(Md.SURFACE); screen.setPadding(dp(activity,Md.MARGIN-2),dp(activity,Md.MARGIN),dp(activity,Md.MARGIN-2),dp(activity,Md.MARGIN-2));
 
         String[] names={number+". Description","Selected item","Area/Quantity"};
         EditText[] fields=new EditText[3];
@@ -52,7 +52,8 @@ final class SelectionEditor {
                 if(focused) { chosen[0]=index; keyboard.follow(); }
             });
         }
-        screen.addView(keyboard,new LinearLayout.LayoutParams(-1,0,1));
+        screen.addView(new View(activity),new LinearLayout.LayoutParams(-1,0,1));
+        screen.addView(keyboard,new LinearLayout.LayoutParams(-1,dp(activity,TextKeyboard.HEIGHT)));
         dialog.setContentView(screen);
         fields[0].requestFocus();
         keyboard.follow();
@@ -61,8 +62,8 @@ final class SelectionEditor {
     }
 
     private static TextView action(Activity activity,String value,int color,Runnable click) {
-        TextView text=new TextView(activity); text.setText(value); text.setTextSize(Type.BODY); text.setTextColor(color);
-        text.setTypeface(new Typeface.Builder(activity.getAssets(),"IBMPlexSans.ttf").setFontVariationSettings("'wght' 600").build());
+        TextView text=Md.button(activity,0,color); text.setText(value); text.setTextSize(Type.BODY);
+        text.setTypeface(Md.font(600));
         text.setGravity(Gravity.CENTER); text.setOnClickListener(v->click.run());
         return text;
     }
