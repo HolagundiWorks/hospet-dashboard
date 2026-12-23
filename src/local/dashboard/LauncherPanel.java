@@ -47,12 +47,12 @@ final class LauncherPanel extends FrameLayout {
     private final List<ResolveInfo> apps = new ArrayList<>();
     private LinearLayout appGrid;
 
-    LauncherPanel(Activity activity, View dashboard, PersonalDashboardView plan, PersonalDashboardView health, View calculator, NotesView notes, Runnable dashboardSettings, Runnable talk) {
+    LauncherPanel(Activity activity, View dashboard, PersonalDashboardView plan, PersonalDashboardView health, NotesView notes, Runnable dashboardSettings, Runnable talk) {
         super(activity);
         this.activity = activity;
         this.dashboard=dashboard;
         packages = activity.getPackageManager();
-        pages=new View[]{dashboard,plan,health,calculator,notes,appsScreen(),new FsiView(activity)};
+        pages=new View[]{dashboard,plan,health,notes,appsScreen()};
         font = Md.font(500);
         ColorMatrix matrix = new ColorMatrix();
         matrix.setSaturation(0);
@@ -73,7 +73,7 @@ final class LauncherPanel extends FrameLayout {
             if(page!=dashboard) { place.topMargin=dp(Md.MARGIN+Md.BAR); page.setVisibility(View.GONE); }
             screens.addView(page,place);
         }
-        bar=new TitleBar(activity,()->show(1),this::tick);
+        bar=new TitleBar(activity,()->show(PLAN),this::tick);
         bar.name(NAMES[0],true);
         FrameLayout.LayoutParams top=new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,dp(Md.BAR));
         top.setMargins(dp(Md.MARGIN),dp(Md.MARGIN),dp(Md.GAP),0);
@@ -91,6 +91,7 @@ final class LauncherPanel extends FrameLayout {
         rail.setPadding(0, dp(3), 0, dp(3));
         String[] icons={"carbon_home","plan_checklist","carbon_health","carbon_calculator","ic_note","carbon_application","carbon_settings__adjust"};
         String[] names={"Home","Plan","Health","Archi Calc","Notes","All apps","Dashboard settings"};
+        int[] items={0,PLAN,HEALTH,CALCULATOR,NOTES,APPS,SETTINGS};
         navigation=new NavigationRailView(activity);
         navigation.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_UNLABELED);
         navigation.setItemMinimumHeight(dp(46));
@@ -98,11 +99,12 @@ final class LauncherPanel extends FrameLayout {
         // The indicator is a square with the app's corner, not the library's pill.
         navigation.setItemActiveIndicatorShapeAppearance(ShapeAppearanceModel.builder().setAllCornerSizes(dp(Md.CORNER)).build());
         navigation.setItemActiveIndicatorWidth(dp(44)); navigation.setItemActiveIndicatorHeight(dp(38));
-        for(int i=0;i<names.length;i++) navigation.getMenu().add(0,i,i,names[i])
+        for(int i=0;i<names.length;i++) navigation.getMenu().add(0,items[i],i,names[i])
             .setIcon(getResources().getIdentifier(icons[i],"drawable",activity.getPackageName()));
         navigation.setOnItemSelectedListener(item->{
-            // Settings opens over the current screen, so it never becomes the chosen one.
+            // These open over the current screen, so they never become the chosen one.
             if(item.getItemId()==SETTINGS) { dashboardSettings.run(); return false; }
+            if(item.getItemId()==CALCULATOR) { openCalculator(); return false; }
             show(item.getItemId(),false); return true;
         });
         rail.addView(navigation,new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,dp(46*names.length+12)));
@@ -137,13 +139,9 @@ final class LauncherPanel extends FrameLayout {
         refreshApps();
     }
 
-    private static final String[] NAMES={"HOME","PLAN","HEALTH","ARCHI CALC","NOTES","APPS","SITE FSI"};
+    private static final String[] NAMES={"HOME","PLAN","HEALTH","NOTES","APPS"};
 
-    void show(int index) {
-        // A tool without a place of its own on the rail belongs to Apps.
-        if(index<SETTINGS) { navigation.setSelectedItemId(index); return; }
-        navigation.getMenu().getItem(APPS).setChecked(true); show(index,false);
-    }
+    void show(int index) { navigation.setSelectedItemId(index); }
 
     private void show(int index,boolean unused) {
         for(int i=0;i<pages.length;i++) {
@@ -155,11 +153,9 @@ final class LauncherPanel extends FrameLayout {
         else pages[index].invalidate();
     }
 
-    /** The back button on Site FSI puts its keypad away first. */
-    boolean back() { return pages[FSI].getVisibility()==View.VISIBLE && ((FsiView)pages[FSI]).back(); }
     void showHome() { show(0); }
     void showApps() { show(APPS); }
-    void showFsi() { show(FSI); }
+    void openCalculator() { if(!ArchiCalcApp.open(activity)) Md.toast(this,"Archi Calc is not installed"); }
 
     void battery(String level,int color) { bar.battery(level,color); }
 
@@ -199,15 +195,11 @@ final class LauncherPanel extends FrameLayout {
         return image;
     }
 
-    private ImageView toolIcon(String name) {
-        ImageView image = railIcon(name); image.setPadding(0, 0, 0, 0); image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        return image;
-    }
-
     private ImageView appIcon(ResolveInfo app) {
         ImageView image = new ImageView(activity);
         String resourceName = null;
         if ("com.android.settings".equals(app.activityInfo.packageName)) resourceName = "carbon_settings";
+        if (ArchiCalcApp.PACKAGE.equals(app.activityInfo.packageName)) resourceName = "carbon_calculator";
         int resource = resourceName == null ? 0 : getResources().getIdentifier(resourceName, "drawable", activity.getPackageName());
         if (resource != 0) {
             image.setImageDrawable(activity.getDrawable(resource));
@@ -233,7 +225,9 @@ final class LauncherPanel extends FrameLayout {
         populateApps();
     }
 
-    private static final int APPS = 5, SETTINGS = 6, FSI = 6, COLUMNS = 6;
+    /** The screens, then what the rail opens over them. */
+    static final int PLAN = 1, HEALTH = 2, NOTES = 3, APPS = 4;
+    private static final int CALCULATOR = 5, SETTINGS = 6, COLUMNS = 6;
 
     private View appsScreen() {
         LinearLayout screen = column();
@@ -253,10 +247,9 @@ final class LauncherPanel extends FrameLayout {
     private void populateApps() {
         appGrid.removeAllViews();
         LinearLayout row = null;
-        // ARLU's own tools come first.
-        for (int i = 0; i < apps.size() + 1; i++) {
-            ResolveInfo app = i == 0 ? null : apps.get(i - 1);
-            String name = app == null ? "Site FSI" : app.loadLabel(packages).toString();
+        for (int i = 0; i < apps.size(); i++) {
+            ResolveInfo app = apps.get(i);
+            String name = app.loadLabel(packages).toString();
             if (i % COLUMNS == 0) {
                 row = new LinearLayout(activity);
                 row.setWeightSum(COLUMNS);
@@ -264,7 +257,7 @@ final class LauncherPanel extends FrameLayout {
             }
             LinearLayout content = column();
             content.setGravity(Gravity.CENTER);
-            content.addView(app == null ? toolIcon("ic_plot") : appIcon(app), new LinearLayout.LayoutParams(dp(32), dp(32)));
+            content.addView(appIcon(app), new LinearLayout.LayoutParams(dp(32), dp(32)));
             TextView label = new MaterialTextView(activity);
             label.setText(name); label.setTextColor(WHITE); label.setTextSize(Type.BODY); label.setTypeface(font);
             label.setGravity(Gravity.CENTER); label.setSingleLine(true); label.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -274,7 +267,7 @@ final class LauncherPanel extends FrameLayout {
             tile.setCardBackgroundColor(Md.CONTAINER); tile.setRadius(dp(Md.CORNER)); tile.setStrokeWidth(0); tile.setCardElevation(0);
             tile.addView(content, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
             tile.setContentDescription("Open " + name);
-            tile.setOnClickListener(view -> { if(app == null) showFsi(); else launch(app); });
+            tile.setOnClickListener(view -> { if(ArchiCalcApp.PACKAGE.equals(app.activityInfo.packageName)) openCalculator(); else launch(app); });
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
             size.setMargins(dp(4), dp(4), dp(4), dp(4));
             row.addView(tile, size);

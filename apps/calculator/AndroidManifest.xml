@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.archicalc" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="32" />
+    <queries><package android:name="local.dashboard" /></queries>
+    <application android:label="Archi Calc" android:icon="@mipmap/ic_launcher" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false">
+        <activity android:name="local.dashboard.CalculatorActivity" android:screenOrientation="sensorLandscape" android:exported="true" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Open to ARLU only: see TapeProvider. -->
+        <provider android:name="local.dashboard.TapeProvider" android:authorities="local.archicalc.tape" android:exported="true" />
+    </application>
+</manifest>

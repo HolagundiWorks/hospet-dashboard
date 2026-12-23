@@ -162,7 +162,7 @@ public final class DashboardActivity extends AppCompatActivity {
         healthScreen=new PersonalDashboardView(this,PersonalDashboardView.Page.HEALTH);
         flights = new FlightTracker(this, dashboard::invalidate);
         notesScreen=new NotesView(this);
-        launcherPanel = new LauncherPanel(this,home,planScreen,healthScreen,new CalculatorView(this),notesScreen,this::showDashboardSettings,()->voice.command());
+        launcherPanel = new LauncherPanel(this,home,planScreen,healthScreen,notesScreen,this::showDashboardSettings,()->voice.command());
         voice=new Voice(this,this::perform,()->microphone.launch(android.Manifest.permission.RECORD_AUDIO));
         notesScreen.dictation(voice::dictate);
         setContentView(launcherPanel);
@@ -180,7 +180,7 @@ public final class DashboardActivity extends AppCompatActivity {
     }
 
     @Override public void onBackPressed() {
-        if(launcherPanel!=null && !launcherPanel.back() && !(notesScreen.isShown() && notesScreen.back())) launcherPanel.showHome();
+        if(launcherPanel!=null && !(notesScreen.isShown() && notesScreen.back())) launcherPanel.showHome();
     }
 
     @Override protected void onStart() {
@@ -190,6 +190,7 @@ public final class DashboardActivity extends AppCompatActivity {
         if(settings.getBoolean(DashboardSettings.AIRCRAFT,true)) flights.start();
         HydrationReminder.schedule(this);
         WellnessReminder.schedule(this);
+        ArchiCalcApp.handOver(this);
         updateBrightness(true);
         handler.post(tick);
         voice.started(true);
@@ -282,22 +283,21 @@ public final class DashboardActivity extends AppCompatActivity {
     private void perform(VoiceCommand command) {
         switch(command.act) {
             case HOME: launcherPanel.showHome(); break;
-            case PLAN: launcherPanel.show(1); break;
-            case HEALTH: launcherPanel.show(2); break;
-            case CALCULATOR: launcherPanel.show(3); break;
-            case NOTES: launcherPanel.show(4); notesScreen.closeNote(); break;
+            case PLAN: launcherPanel.show(LauncherPanel.PLAN); break;
+            case HEALTH: launcherPanel.show(LauncherPanel.HEALTH); break;
+            case CALCULATOR: launcherPanel.openCalculator(); break;
+            case NOTES: launcherPanel.show(LauncherPanel.NOTES); notesScreen.closeNote(); break;
             case APPS: launcherPanel.showApps(); break;
-            case FSI: launcherPanel.showFsi(); break;
             case SETTINGS: showDashboardSettings(); break;
             case NOTE:
-                launcherPanel.show(4);
+                launcherPanel.show(LauncherPanel.NOTES);
                 if(command.text.isEmpty()) voice.dictate(said->notesScreen.begin(NoteStore.Kind.BLANK,said+"."));
                 else notesScreen.begin(NoteStore.Kind.BLANK,command.text+".");
                 break;
-            case MEASURE: launcherPanel.show(4); notesScreen.begin(NoteStore.Kind.MEASURE,""); break;
-            case SELECTION: launcherPanel.show(4); notesScreen.begin(NoteStore.Kind.SELECTION,""); break;
+            case MEASURE: launcherPanel.show(LauncherPanel.NOTES); notesScreen.begin(NoteStore.Kind.MEASURE,""); break;
+            case SELECTION: launcherPanel.show(LauncherPanel.NOTES); notesScreen.begin(NoteStore.Kind.SELECTION,""); break;
             case TASK: case FOLLOW_UP: case VISIT:
-                launcherPanel.show(1);
+                launcherPanel.show(LauncherPanel.PLAN);
                 if(!command.text.isEmpty()) { planScreen.begin(command.act,command.text); break; }
                 voice.sentence(command.act==VoiceCommand.Act.TASK?"New task":command.act==VoiceCommand.Act.FOLLOW_UP?"New follow-up":"New site visit or meeting",
                     said->planScreen.begin(command.act,VoiceCommand.sentence(said)));
@@ -316,9 +316,9 @@ public final class DashboardActivity extends AppCompatActivity {
                 HydrationReminder.logGlass(this,false); dashboard.invalidate(); launcherPanel.tick();
                 Md.toast(launcherPanel,"Water · "+HydrationReminder.glassesToday(this)+" of "+DashboardSettings.hydrationGoal(settings));
                 break;
-            case BREATHE: launcherPanel.show(2); BreathingSession.show(this,BreathingPattern.EVERYDAY); break;
-            case BREATHE_FOCUS: launcherPanel.show(2); BreathingSession.show(this,BreathingPattern.FOCUS); break;
-            case BREATHE_CALM: launcherPanel.show(2); BreathingSession.show(this,BreathingPattern.CALM); break;
+            case BREATHE: launcherPanel.show(LauncherPanel.HEALTH); BreathingSession.show(this,BreathingPattern.EVERYDAY); break;
+            case BREATHE_FOCUS: launcherPanel.show(LauncherPanel.HEALTH); BreathingSession.show(this,BreathingPattern.FOCUS); break;
+            case BREATHE_CALM: launcherPanel.show(LauncherPanel.HEALTH); BreathingSession.show(this,BreathingPattern.CALM); break;
             case MUSIC: play(AmbientPlayer.Track.DREAMER); break;
             case MUSIC_JAZZ: play(AmbientPlayer.Track.LOBBY); break;
             case MUSIC_MEDITATE: play(AmbientPlayer.Track.PIANO); break;

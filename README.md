@@ -6,15 +6,13 @@ Your day, by the sky.
 
 A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface follows Material 3 dark: Google Sans Flex, flat surfaces in Carbon's Gray 100 colours, 4dp corners and Material icons, built with Material Components for Android (Material 3). It displays local time, weather including forecast daily high and low, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
 
-The launcher rail switches between six screens. **Backup**, **About** and the preferences are behind the settings icon at its foot.
+The launcher rail switches between five screens and opens the calculator, which is an app of its own. **Backup**, **About** and the preferences are behind the settings icon at its foot.
 
 - **Home** is the ambient dashboard: time, air quality, weather, sun path and wind, Panchānga, and the daily focus timer.
 - **Plan** holds tasks, follow-ups, and site visits and meetings with a next-event countdown.
 - **Health** holds hydration, looping [music](assets/Sounds-LICENSE.md) for work, jazz and meditation (swipe the dial to choose, tap to play), three animated [breathing exercises](docs/breathing-case-study.md) for focus, calming down and everyday practice, and individually enabled reminders: stretch at 10:15, 14:15 and 18:15, walk at 12:15 and 17:15, and screen breaks every two hours from 9:20 to 19:20.
-- **Archi Calc** is the architect's calculator.
 - **Notes** holds blank notes, site measurements and selection lists, each of which can be saved as a PDF. A site measurement multiplies nos × length × breadth × height and totals the rows as count, running length, area or volume, in metric or imperial per note.
-- **Apps** holds ARLU's further tools and lists the phone's other apps.
-- **Site FSI**, in Apps, takes the front road, site width and depth and any left, rear and right roads, and shows FAR, ground cover, setbacks and building lines for one house up to 10 m high in 13 Karnataka cities, with the plot drawn to scale. The tables come from [BYLO Calc](https://github.com/HolagundiWorks/BYLO); `tests/fsi-cases.csv` holds its answers for comparison. Side roads change the figures for Hospet and Kalaburagi, whose rules cover them, and are marked for confirmation elsewhere. Results are preliminary.
+- **Apps** lists the other apps on the phone.
 
 Personal information is stored on the phone; no online calendar account is needed.
 
@@ -56,6 +54,8 @@ Aircraft reported near Hospet appear as moving aircraft icons on the dashboard. 
 
 ## Archi Calc
 
+Archi Calc ([apps/calculator](apps/calculator)) is a separate Android app, `ArchiCalc.apk`, that shares ARLU's look, calculation rules and signing key. The calculator button on the rail, its tile in Apps and "open calculator" all open it; its home button or Back returns to ARLU. ARLU includes its tape in backups, and hands over the tape kept from when the calculator was a part of ARLU. The two apps recognise each other by their signing key, so both have to be built with the same one.
+
 The result, in metric and imperial, sits at the left above the tape, which keeps the newest line first. The entry sits at the right above the keys: digits, then paired feet and inches, bracket and operator keys. Use × between dimensions for area or volume; bare numbers are metres. **=** saves a line to the tape, tapping a saved line brings it back, and tapping a result copies it. The rules are ported from [Archi-Calc](https://github.com/HolagundiWorks/Archi-Calc) (Apache-2.0), except that the minus key always subtracts.
 
 ## Build on Windows
@@ -74,14 +74,16 @@ The build-tools directory must contain `aapt2.exe`, `d8.bat`, `zipalign.exe` and
 
 ```powershell
 .\Build-Dashboard.ps1
+.\Build-Calculator.ps1
 ```
 
-The build generates `ARLU.apk`, signed with a local development key. Existing installations require the original signing key for updates. The key, SDK files, build outputs, APKs and device screenshots are excluded from Git.
+The builds generate `ARLU.apk` and `ArchiCalc.apk`, signed with a local development key. Existing installations require the original signing key for updates. The key, SDK files, build outputs, APKs and device screenshots are excluded from Git.
 
-Install the APK using Android Debug Bridge:
+Install the APKs using Android Debug Bridge:
 
 ```powershell
 adb install -r ARLU.apk
+adb install -r ArchiCalc.apk
 ```
 
 Select **ARLU** as the default Home app in Android settings. Daily focus on the Home screen is the circular Pomodoro timer with an eight-part ring inside it that fills as focus sessions finish, with the count under the time. Drag the outer focus ring clockwise to set a duration between zero and sixty minutes. Tap the time to start or pause, and double-tap it to reset to the selected duration. Changing the ring pauses the timer and prepares the selected duration.
@@ -103,11 +105,11 @@ The timer ring is blue for focus and green for breaks. The settings icon opens d
 
 ## Calculation checks
 
-The Java checks in [tests](tests) cover the calculator, measurements, spoken commands, site FSI, briefing, timer dial, breathing patterns, hydration and wellness schedules, flight motion, sky projection and building airflow. They need no network connection or phone. Run `Build-Dashboard.ps1` first, then:
+The Java checks in [tests](tests) cover the calculator, measurements, spoken commands, briefing, calculator tape, timer dial, breathing patterns, hydration and wellness schedules, flight motion, sky projection and building airflow. They need no network connection or phone. Run both build scripts first, then:
 
 ```powershell
 $jdk = (Get-ChildItem tools/jdk -Directory | Select-Object -First 1).FullName
-$classes = 'out/classes;tools/platform/android-12/android.jar'
+$classes = 'out/dashboard/classes;out/calculator/classes;tools/platform/android-12/android.jar'
 New-Item -ItemType Directory -Force out/tests | Out-Null
 & "$jdk/bin/javac.exe" -encoding UTF-8 -cp $classes -d out/tests (Get-ChildItem tests/*.java).FullName
 foreach ($test in Get-ChildItem tests/*.java) {

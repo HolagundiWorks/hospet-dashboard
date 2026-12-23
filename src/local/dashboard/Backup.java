@@ -25,7 +25,7 @@ import java.util.Set;
 /** Everything the user has entered, as one JSON file in Downloads. Needs Android 10 to write, not to read. */
 final class Backup {
     /** Weather, flights, the running timer and today's water are left out: they are fetched again or soon out of date. */
-    private static final String[] STORES={"notes","personal-dashboard","calculator","dashboard-settings","wellness-reminders","dials","fsi"};
+    private static final String[] STORES={"notes","personal-dashboard","calculator","dashboard-settings","wellness-reminders","dials"};
     private static final int FORMAT=1, LARGEST=20*1024*1024;
 
     /** A file that was read and checked in full, ready to replace what is on the phone. */
@@ -57,7 +57,7 @@ final class Backup {
         return label+" "+DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm-ss",Locale.ENGLISH).format(ZonedDateTime.now(PersonalData.HOSPET))+".json";
     }
 
-    private static JSONObject write(Context context) throws JSONException {
+    private static JSONObject write(Context context) throws JSONException, IOException {
         JSONObject stores=new JSONObject();
         for(String name:STORES) {
             JSONObject store=new JSONObject();
@@ -69,6 +69,8 @@ final class Backup {
                 // The type goes along, since JSON has one kind of number and Android has three.
                 store.put(entry.getKey(),new JSONObject().put("type",type).put("value",kept));
             }
+            // The tape is with the calculator, which is an app of its own.
+            if(name.equals("calculator")) store.put("history",new JSONObject().put("type","String").put("value",ArchiCalcApp.tape(context)));
             stores.put(name,store);
         }
         return new JSONObject().put("app","ARLU").put("format",FORMAT).put("saved",System.currentTimeMillis()).put("stores",stores);
@@ -138,6 +140,7 @@ final class Backup {
             }
             done&=edit.commit();
         }
+        if(contents.stores.containsKey("calculator")) done&=ArchiCalcApp.replace(context);
         return done;
     }
 }

@@ -26,7 +26,6 @@ final class CalculatorView extends LinearLayout {
     private static final int PANEL=Md.CONTAINER, DIGIT=Md.CONTAINER_HIGH, FUNCTION=Md.SECONDARY_CONTAINER, BORDER=Md.OUTLINE_VARIANT;
     private static final int LINK=Md.PRIMARY, OPERATOR_TEXT=Md.PRIMARY, UNIT=Md.TERTIARY_CONTAINER, EQUALS=Md.PRIMARY_CONTAINER;
     private static final int CLEAR_TEXT=Md.ERROR;
-    private static final int TAPE_LINES=12;
     private static final String OPERATORS="÷×−+";
     private final Typeface regular,medium,semibold,mono;
     private final SharedPreferences data;
@@ -41,8 +40,8 @@ final class CalculatorView extends LinearLayout {
         super(context);
         regular=face(400); medium=face(500); semibold=face(600);
         mono=Md.font(400);
-        data=context.getSharedPreferences("calculator",Context.MODE_PRIVATE);
-        setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.GAP-2),dp(Md.GAP-2),dp(Md.MARGIN-2));
+        data=TapeProvider.store(context);
+        setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.GAP-2),dp(Md.MARGIN-2),dp(Md.MARGIN-2));
 
         // Left: the result over the tape. Right: what is being typed over the keys.
         LinearLayout left=column(),right=column();
@@ -192,7 +191,7 @@ final class CalculatorView extends LinearLayout {
         Md.toast(this,"Copied "+result.getText());
     }
 
-    private void show() {
+    void show() {
         showTape();
         entry.setText(expression.length()==0?"0":expression);
         kind.setTextColor(MUTED);
@@ -248,10 +247,7 @@ final class CalculatorView extends LinearLayout {
         }
         // A dangling × adds nothing to the result, so it is not kept on the tape.
         String line=expression.toString().replaceAll("×+$","")+"  =  "+answer;
-        String[] old=data.getString("history","").split("\n");
-        StringBuilder kept=new StringBuilder();
-        for(int i=Math.max(0,old.length-TAPE_LINES+1);i<old.length;i++) if(!old[i].isEmpty()) kept.append(old[i]).append('\n');
-        data.edit().putString("history",kept.append(line).toString()).apply();
+        data.edit().putString("history",TapeProvider.join(data.getString("history",""),line)).apply();
         expression.setLength(0); show();
     }
 }
