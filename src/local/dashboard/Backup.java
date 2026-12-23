@@ -25,7 +25,7 @@ import java.util.Set;
 /** Everything the user has entered, as one JSON file in Downloads. Needs Android 10 to write, not to read. */
 final class Backup {
     /** Weather, flights, the running timer and today's water are left out: they are fetched again or soon out of date. */
-    private static final String[] STORES={"notes","personal-dashboard","calculator","dashboard-settings","wellness-reminders","dials"};
+    private static final String[] STORES={"notes","personal-dashboard","calculator","dashboard-settings","wellness-reminders","dials","fsi"};
     private static final int FORMAT=1, LARGEST=20*1024*1024;
 
     /** A file that was read and checked in full, ready to replace what is on the phone. */

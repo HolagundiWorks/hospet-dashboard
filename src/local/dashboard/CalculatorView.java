@@ -21,7 +21,7 @@ import android.widget.TextView;
  */
 final class CalculatorView extends LinearLayout {
     /** The result and the input panels are equally tall, so the tape and the keys start level. */
-    private static final int TOP=124;
+    private static final int TOP=108;
     private static final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, MUTED=Md.OUTLINE;
     private static final int PANEL=Md.CONTAINER, DIGIT=Md.CONTAINER_HIGH, FUNCTION=Md.SECONDARY_CONTAINER, BORDER=Md.OUTLINE_VARIANT;
     private static final int LINK=Md.PRIMARY, OPERATOR_TEXT=Md.PRIMARY, UNIT=Md.TERTIARY_CONTAINER, EQUALS=Md.PRIMARY_CONTAINER;
@@ -42,7 +42,7 @@ final class CalculatorView extends LinearLayout {
         regular=face(400); medium=face(500); semibold=face(600);
         mono=Md.font(400);
         data=context.getSharedPreferences("calculator",Context.MODE_PRIVATE);
-        setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.MARGIN-2),dp(Md.GAP-2),dp(Md.MARGIN-2));
+        setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.GAP-2),dp(Md.GAP-2),dp(Md.MARGIN-2));
 
         // Left: the result over the tape. Right: what is being typed over the keys.
         LinearLayout left=column(),right=column();
@@ -82,8 +82,6 @@ final class CalculatorView extends LinearLayout {
         addView(left,leftSize);
 
         LinearLayout input=column(); input.setPadding(dp(Md.PAD),dp(8),dp(Md.PAD),dp(8)); input.setBackground(rounded(PANEL));
-        TextView title=label("ARCHI CALC",Type.CAPTION,MUTED,semibold); Brand.title(title);
-        input.addView(title,new LayoutParams(-1,dp(20)));
         entry=right("",Type.DISPLAY,WHITE,mono);
         // A long expression wraps and shrinks inside its box.
         entry.setMaxLines(3); shrink(entry,(int)Type.DISPLAY);

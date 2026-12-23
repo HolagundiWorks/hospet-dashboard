@@ -100,6 +100,7 @@ final class MeasureEditor {
             left.addView(box,size);
         }
         total=label("",Type.HEADLINE,CYAN,semibold); total.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        total.setMaxLines(1); total.setAutoSizeTextTypeUniformWithConfiguration(8,(int)Type.HEADLINE,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         left.addView(total,new LinearLayout.LayoutParams(-1,dp(42)));
 
         LinearLayout actions=new LinearLayout(activity);

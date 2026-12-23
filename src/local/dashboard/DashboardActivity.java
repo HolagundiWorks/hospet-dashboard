@@ -75,6 +75,10 @@ public final class DashboardActivity extends AppCompatActivity {
     private PersonalDashboardView planScreen,healthScreen;
     private NotesView notesScreen;
     private LauncherPanel launcherPanel;
+    private Voice voice;
+    private PomodoroView focus;
+    private final androidx.activity.result.ActivityResultLauncher<String> microphone=registerForActivityResult(
+        new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),yes->voice.permitted(yes));
     private MoonDisplay moon;
     private ConstellationSky sky;
     private FlightTracker flights;
@@ -104,7 +108,7 @@ public final class DashboardActivity extends AppCompatActivity {
             charging = status == BatteryManager.BATTERY_STATUS_FULL ? "Full" :
                 status == BatteryManager.BATTERY_STATUS_CHARGING ? "Charging" :
                 plugged != 0 ? "Plugged in" : "On battery";
-            if (dashboard != null) dashboard.invalidate();
+            if(launcherPanel!=null) launcherPanel.battery(battery<0?"--":battery+"%",dashboard.batteryColor());
         }
     };
 
@@ -112,6 +116,7 @@ public final class DashboardActivity extends AppCompatActivity {
         @Override public void run() {
             dashboard.invalidate();
             if(launcherPanel!=null) launcherPanel.tick();
+            focus.update();
             updateBrightness(false);
             if (System.currentTimeMillis() - lastRefresh >= REFRESH_MS) refresh();
             handler.postDelayed(this, 1000);
@@ -143,11 +148,23 @@ public final class DashboardActivity extends AppCompatActivity {
         moon = new MoonDisplay(this);
         sky = new ConstellationSky(this);
         dashboard = new DashboardView(this);
+        focus=new PomodoroView(this,dashboard::invalidate);
+        // The dial lies over its card on the drawn dashboard.
+        android.widget.FrameLayout home=new android.widget.FrameLayout(this) {
+            @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom) {
+                super.onLayout(changed,left,top,right,bottom);
+                android.graphics.Rect dial=dashboard.focusDial();
+                focus.layout(dial.left,dial.top,dial.right,dial.bottom);
+            }
+        };
+        home.addView(dashboard); home.addView(focus);
         planScreen=new PersonalDashboardView(this,PersonalDashboardView.Page.PLAN);
         healthScreen=new PersonalDashboardView(this,PersonalDashboardView.Page.HEALTH);
         flights = new FlightTracker(this, dashboard::invalidate);
         notesScreen=new NotesView(this);
-        launcherPanel = new LauncherPanel(this,dashboard,planScreen,healthScreen,new CalculatorView(this),notesScreen,this::showDashboardSettings);
+        launcherPanel = new LauncherPanel(this,home,planScreen,healthScreen,new CalculatorView(this),notesScreen,this::showDashboardSettings,()->voice.command());
+        voice=new Voice(this,this::perform,()->microphone.launch(android.Manifest.permission.RECORD_AUDIO));
+        notesScreen.dictation(voice::dictate);
         setContentView(launcherPanel);
         immersive();
     }
@@ -163,7 +180,7 @@ public final class DashboardActivity extends AppCompatActivity {
     }
 
     @Override public void onBackPressed() {
-        if(launcherPanel!=null && !(notesScreen.isShown() && notesScreen.back())) launcherPanel.showHome();
+        if(launcherPanel!=null && !launcherPanel.back() && !(notesScreen.isShown() && notesScreen.back())) launcherPanel.showHome();
     }
 
     @Override protected void onStart() {
@@ -175,9 +192,11 @@ public final class DashboardActivity extends AppCompatActivity {
         WellnessReminder.schedule(this);
         updateBrightness(true);
         handler.post(tick);
+        voice.started(true);
     }
 
     @Override protected void onStop() {
+        voice.started(false);
         handler.removeCallbacks(tick);
         flights.stop();
         unregisterReceiver(batteryReceiver);
@@ -185,6 +204,7 @@ public final class DashboardActivity extends AppCompatActivity {
     }
 
     @Override protected void onDestroy() {
+        voice.close();
         executor.shutdownNow();
         flights.close();
         super.onDestroy();
@@ -256,6 +276,59 @@ public final class DashboardActivity extends AppCompatActivity {
         Md.style(slider);
         slider.addOnChangeListener((bar,at,fromUser)->changed.accept(Math.round(at)));
         return slider;
+    }
+
+    /** Carries out a spoken command. Whatever carries words opens for a look before it counts. */
+    private void perform(VoiceCommand command) {
+        switch(command.act) {
+            case HOME: launcherPanel.showHome(); break;
+            case PLAN: launcherPanel.show(1); break;
+            case HEALTH: launcherPanel.show(2); break;
+            case CALCULATOR: launcherPanel.show(3); break;
+            case NOTES: launcherPanel.show(4); notesScreen.closeNote(); break;
+            case APPS: launcherPanel.showApps(); break;
+            case FSI: launcherPanel.showFsi(); break;
+            case SETTINGS: showDashboardSettings(); break;
+            case NOTE:
+                launcherPanel.show(4);
+                if(command.text.isEmpty()) voice.dictate(said->notesScreen.begin(NoteStore.Kind.BLANK,said+"."));
+                else notesScreen.begin(NoteStore.Kind.BLANK,command.text+".");
+                break;
+            case MEASURE: launcherPanel.show(4); notesScreen.begin(NoteStore.Kind.MEASURE,""); break;
+            case SELECTION: launcherPanel.show(4); notesScreen.begin(NoteStore.Kind.SELECTION,""); break;
+            case TASK: case FOLLOW_UP: case VISIT:
+                launcherPanel.show(1);
+                if(!command.text.isEmpty()) { planScreen.begin(command.act,command.text); break; }
+                voice.sentence(command.act==VoiceCommand.Act.TASK?"New task":command.act==VoiceCommand.Act.FOLLOW_UP?"New follow-up":"New site visit or meeting",
+                    said->planScreen.begin(command.act,VoiceCommand.sentence(said)));
+                break;
+            case FOCUS_START: case FOCUS_PAUSE:
+                launcherPanel.showHome();
+                boolean start=command.act==VoiceCommand.Act.FOCUS_START;
+                PomodoroTimer.State timer=PomodoroTimer.state(this);
+                if(timer.running!=start) PomodoroTimer.toggle(this);
+                String kind=timer.focus?"Focus":"Break";
+                Md.toast(launcherPanel,timer.running==start?(start?kind+" is already running":"The timer is not running")
+                    :start && timer.remaining==0?"Set the length on the ring first":kind+(start?" started":" paused"));
+                focus.update();
+                break;
+            case WATER:
+                HydrationReminder.logGlass(this,false); dashboard.invalidate(); launcherPanel.tick();
+                Md.toast(launcherPanel,"Water · "+HydrationReminder.glassesToday(this)+" of "+DashboardSettings.hydrationGoal(settings));
+                break;
+            case BREATHE: launcherPanel.show(2); BreathingSession.show(this,BreathingPattern.EVERYDAY); break;
+            case BREATHE_FOCUS: launcherPanel.show(2); BreathingSession.show(this,BreathingPattern.FOCUS); break;
+            case BREATHE_CALM: launcherPanel.show(2); BreathingSession.show(this,BreathingPattern.CALM); break;
+            case MUSIC: play(AmbientPlayer.Track.DREAMER); break;
+            case MUSIC_JAZZ: play(AmbientPlayer.Track.LOBBY); break;
+            case MUSIC_MEDITATE: play(AmbientPlayer.Track.PIANO); break;
+            case MUSIC_STOP: AmbientPlayer.stop(); AmbientPlayer.changed(); Md.toast(launcherPanel,"Music stopped"); break;
+            case CANCEL: break;
+        }
+    }
+    private void play(AmbientPlayer.Track track) {
+        AmbientPlayer.play(this,track); AmbientPlayer.changed();
+        Md.toast(launcherPanel,AmbientPlayer.playing()==track?"Playing "+track.title:"Could not play the music");
     }
 
     private void showDashboardSettings() {
@@ -573,13 +646,12 @@ public final class DashboardActivity extends AppCompatActivity {
         private static final int PRIMARY_PRESSED = Md.PRIMARY; // Purple 40
         private static final int PURPLE_DARK = Md.PRIMARY_CONTAINER; // Purple 70
         private static final int INFO = Md.PRIMARY;
-        private static final int HYDRATION_ACCENT = Md.PRIMARY; // Carbon cyan 40
         private static final int SUCCESS = Md.SUCCESS; // Green 30
         private static final int WEATHER_ACCENT = Md.WARNING; // Yellow 20
         private static final int WARNING = Md.WARNING;
         private static final int CAUTION = Md.CAUTION;
         private static final int ERROR = Md.ERROR; // Red 40
-        private static final int APP_CONTROL = 1, ALERT_CONTROL = 2, TODAY_CONTROL = 3, SOLAR_CONTROL = 4, EVENT_CONTROL = 5, WIND_CONTROL = 6, HYDRATION_CONTROL = 7, HYDRATION_LOG_CONTROL = 8, WELLNESS_CONTROL = 9;
+        private static final int ALERT_CONTROL = 1, SOLAR_CONTROL = 2, EVENT_CONTROL = 3, WIND_CONTROL = 4;
         private static final float WIDTH = 1440f, HEIGHT = 746f;
 
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -602,12 +674,9 @@ public final class DashboardActivity extends AppCompatActivity {
         private final Typeface bold = plex(700);
         private final Typeface mono = Md.font(400);
         private final Map<String, Drawable> icons = new HashMap<>();
-        private final RectF appHit = new RectF(22, 22, 197, 94);
         private final RectF alertHit = new RectF(326, 109, 615, 375);
-        private final RectF todayHit = new RectF(631, 390, 920, 724);
-        private final PersonalData personal = new PersonalData(DashboardActivity.this);
         private final RectF solarHit = new RectF(22, 390, 615, 724);
-        private final RectF eventHit = new RectF(935, 578, 1425, 724);
+        private final RectF eventHit = new RectF(935, 590, 1425, 724);
         private final RectF windHit = new RectF(22, 440, 290, 476);
         private final SunPathDiagram sunDiagram=new SunPathDiagram(regular);
         private float touchStartY;
@@ -640,27 +709,23 @@ public final class DashboardActivity extends AppCompatActivity {
 
         private RectF controlBounds(int id) {
             switch (id) {
-                case APP_CONTROL: return appHit;
                 case ALERT_CONTROL: return alertHit;
-                case TODAY_CONTROL: return todayHit;
                 case SOLAR_CONTROL: return solarHit;
                 case EVENT_CONTROL: return eventHit;
                 case WIND_CONTROL: return windHit;
-                case HYDRATION_CONTROL:
-                    if(!HydrationReminder.promptActive(getContext())) return new RectF();
-                    float center=534;
-                    return new RectF(center-145,22,center+145,94);
-                case WELLNESS_CONTROL:
-                    if(HydrationReminder.promptActive(getContext()) || WellnessReminder.prompt(getContext()).isEmpty()) return new RectF();
-                    float wellnessCenter=534;
-                    return new RectF(wellnessCenter-145,22,wellnessCenter+145,94);
                 default: return new RectF();
             }
         }
 
+        /** Where the focus dial goes, in pixels: the card under Weather, below its heading. */
+        private Rect focusDial() {
+            float s=scale(), half=134*s, x=offsetX()+775.5f*s, y=offsetY()+582*s;
+            return new Rect(Math.round(x-half),Math.round(y-half),Math.round(x+half),Math.round(y+half));
+        }
+
         private int controlAt(float x, float y) {
             if(windHit.contains(x,y)) return WIND_CONTROL;
-            for (int id=APP_CONTROL; id<=WELLNESS_CONTROL; id++) {
+            for (int id=ALERT_CONTROL; id<=WIND_CONTROL; id++) {
                 if (controlBounds(id).contains(x,y)) return id;
             }
             return 0;
@@ -692,9 +757,7 @@ public final class DashboardActivity extends AppCompatActivity {
 
         private void activate(int id) {
             switch (id) {
-                case APP_CONTROL: openLauncher(); break;
                 case ALERT_CONTROL: showAlerts(); break;
-                case TODAY_CONTROL: launcherPanel.show(1); break;
                 case SOLAR_CONTROL:
                     solarPreviewMinute=-1;
                     break;
@@ -704,14 +767,6 @@ public final class DashboardActivity extends AppCompatActivity {
                     showMessage("Panchānga events", (festival == null ? "No festival listed today" : festival) + "\n\nNext: " + String.join("\n",events.upcoming(today,5)) , "Sri Raghavendra Swamy Matha\nTithi ending: estimated from NASA/JPL Horizons");
                     break;
                 case WIND_CONTROL: showWindDetails(); break;
-                case HYDRATION_CONTROL:
-                    HydrationReminder.logGlass(getContext(),true);
-                    if(accessibilityFocus==HYDRATION_CONTROL) accessibilityFocus=View.NO_ID;
-                    break;
-                case WELLNESS_CONTROL:
-                    WellnessReminder.dismiss(getContext());
-                    if(accessibilityFocus==WELLNESS_CONTROL) accessibilityFocus=View.NO_ID;
-                    break;
                 default: return;
             }
             invalidate();
@@ -767,13 +822,10 @@ public final class DashboardActivity extends AppCompatActivity {
         @Override public boolean performClick() { super.performClick(); return true; }
 
         private String controlLabel(int id) {
-            if (id == TODAY_CONTROL) return todayLabel();
             if (id == SOLAR_CONTROL) return solarPreviewMinute>=0?"Sun path preview at "+hhmm(solarPreviewMinute)+", tap to return to live":"Live sun path, adjust time to preview shadows";
             if (id == EVENT_CONTROL) return "Show Panchanga festival details";
             if (id == WIND_CONTROL) return "Show wind direction and 24-hour wind rose";
-            if (id == HYDRATION_CONTROL) return "Drink water, tap to log one glass and dismiss the reminder";
-            if (id == WELLNESS_CONTROL) return WellnessReminder.prompt(getContext())+", tap to dismiss reminder";
-            return id == APP_CONTROL ? "Open launcher" : "Show dashboard alerts";
+            return "Show dashboard alerts";
         }
 
         @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
@@ -789,9 +841,7 @@ public final class DashboardActivity extends AppCompatActivity {
             int[] solar = solarMinutes(now.toLocalDate());
             summary += ", sunrise " + hhmm(solar[0]) + ", sunset " + hhmm(solar[1]) + ", " + lunar.phase + ", " + lunar.illumination + " percent illuminated";
             info.setContentDescription(summary);
-            for (int id=APP_CONTROL; id<=WIND_CONTROL; id++) info.addChild(this,id);
-            if(HydrationReminder.promptActive(getContext())) info.addChild(this,HYDRATION_CONTROL);
-            if(!controlBounds(WELLNESS_CONTROL).isEmpty()) info.addChild(this,WELLNESS_CONTROL);
+            for (int id=ALERT_CONTROL; id<=WIND_CONTROL; id++) info.addChild(this,id);
         }
 
         @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() {
@@ -801,7 +851,7 @@ public final class DashboardActivity extends AppCompatActivity {
                         AccessibilityNodeInfo host = AccessibilityNodeInfo.obtain(DashboardView.this);
                         onInitializeAccessibilityNodeInfo(host); return host;
                     }
-                    if (id < APP_CONTROL || id > WELLNESS_CONTROL || controlBounds(id).isEmpty()) return null;
+                    if (id < ALERT_CONTROL || id > WIND_CONTROL || controlBounds(id).isEmpty()) return null;
                     AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
                     info.setSource(DashboardView.this,id); info.setParent(DashboardView.this);
                     info.setPackageName(getPackageName()); info.setClassName("android.widget.Button");
@@ -826,7 +876,7 @@ public final class DashboardActivity extends AppCompatActivity {
                     return info;
                 }
                 @Override public boolean performAction(int id, int action, Bundle arguments) {
-                    if (id < APP_CONTROL || id > WELLNESS_CONTROL || controlBounds(id).isEmpty()) return false;
+                    if (id < ALERT_CONTROL || id > WIND_CONTROL || controlBounds(id).isEmpty()) return false;
                     if (action == AccessibilityNodeInfo.ACTION_CLICK) { activate(id); return true; }
                     if(id==SOLAR_CONTROL && action==AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId() && arguments!=null) {
                         setSolarMinute(Math.round(arguments.getFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE))); return true;
@@ -924,24 +974,9 @@ public final class DashboardActivity extends AppCompatActivity {
         }
 
 
-        private void header(Canvas c) {
-            float baseline=67;
-            float tall=Brand.beside(sp(Type.HEADER)), gap=sp(12), rule=47+Brand.width(tall)+gap;
-            Brand.draw(c,47,baseline,tall,WHITE);
-            fill(c,rule,baseline-sp(14),rule+sp(1),baseline+sp(4),Md.OUTLINE_VARIANT);
-            text(c,"HOSPET / IST",rule+sp(1)+gap,baseline,sp(Type.HEADER),WHITE,semibold);
-            String level=battery<0?"--":battery+"%";
-            paint.setTypeface(medium); paint.setTextSize(sp(Type.HEADER));
-            text(c,level,895-paint.measureText(level),baseline,sp(Type.HEADER),batteryColor(),medium);
-            if(HydrationReminder.promptActive(getContext()))
-                centered(c,"Drink water · +1 glass",534,baseline,sp(Type.HEADER),HYDRATION_ACCENT,semibold);
-            else if(!WellnessReminder.prompt(getContext()).isEmpty())
-                centered(c,WellnessReminder.prompt(getContext()),534,baseline,sp(Type.HEADER),SUCCESS,semibold);
-        }
-
+        /** The Moon at the top of the Panchanga card, with a line under it. */
         private void moonHeader(Canvas c, MoonDisplay.Snapshot lunar) {
-            float size=110, right=1400, top=42;
-            clearSky(c,right-size,top,right,top+size);
+            float size=78, right=1400, top=121;
             if(lunar.image!=null) {
                 c.save();
                 Path disk=new Path();
@@ -950,9 +985,10 @@ public final class DashboardActivity extends AppCompatActivity {
                 c.drawBitmap(lunar.image,null,new RectF(right-size,top,right,top+size),moonPaint);
                 c.restore();
             }
-            else icon(c,"moon",right-size+22,top+22,size-44,MUTED);
-            fit(c,lunar.phase,960,91,sp(Type.TITLE),310,WHITE,semibold);
-            fit(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",960,122,sp(Type.BODY),310,SECONDARY,regular);
+            else icon(c,"moon",right-size+16,top+16,size-32,MUTED);
+            fit(c,lunar.phase,960,154,sp(Type.TITLE),330,WHITE,semibold);
+            fit(c,(lunar.estimated?"~":"")+lunar.illumination+"% illuminated",960,184,sp(Type.BODY),330,SECONDARY,regular);
+            line(c,960,208,1400,208,BORDER);
         }
 
         private void clockPanel(Canvas c, ZonedDateTime now) {
@@ -963,65 +999,6 @@ public final class DashboardActivity extends AppCompatActivity {
             // A digit's own side space would set the time in from the text above and below it.
             fit(c,CLOCK.format(now),42,276,105,244,WHITE,mono);
             fit(c,now.format(DateTimeFormatter.ofPattern("dd MMMM yyyy",Locale.ENGLISH)),47,350,sp(Type.BODY),239,WHITE,medium);
-        }
-
-        /** The next upcoming appointment, or null. */
-        private PersonalData.Entry nextAppointment() {
-            long now=System.currentTimeMillis();
-            for(PersonalData.Entry entry:personal.appointments()) if(entry.time>=now) return entry;
-            return null;
-        }
-
-        private String appointmentTime(PersonalData.Entry entry) {
-            return DateTimeFormatter.ofPattern("EEE, dd MMM · h:mm a",Locale.ENGLISH)
-                .format(java.time.Instant.ofEpochMilli(entry.time).atZone(HOSPET));
-        }
-
-        /** A running timer shows its time left, otherwise today's finished sessions; then water. */
-        private String progressLine() {
-            PomodoroTimer.State state=PomodoroTimer.state(getContext());
-            long seconds=(state.remaining+999)/1000;
-            String focus=state.running
-                ?(state.focus?"Focus ":"Break ")+String.format(Locale.ENGLISH,"%02d:%02d",seconds/60,seconds%60)
-                :PomodoroTimer.completedToday(getContext())+" / 8 focus";
-            return focus+" · "+HydrationReminder.glassesToday(getContext())+" / "+DashboardSettings.hydrationGoal(settings)+" water";
-        }
-
-        private String todayLabel() {
-            PersonalData.Entry next=nextAppointment();
-            int open=0;
-            for(PersonalData.Entry task:personal.tasks()) if(!personal.done(task.id)) open++;
-            return "Today: "+(next==null?"nothing scheduled":next.text+", "+appointmentTime(next))
-                +", "+open+" open tasks, "+progressLine()+". Open Plan";
-        }
-
-        /** One line, cut with an ellipsis instead of shrinking. */
-        private void clipped(Canvas c,String value,float x,float baseline,float size,float width,int color,Typeface font) {
-            paint.setTypeface(font); paint.setTextSize(size);
-            if(paint.measureText(value)>width)
-                value=value.substring(0,paint.breakText(value,true,width-paint.measureText("…"),null))+"…";
-            text(c,value,x,baseline,size,color,font);
-        }
-
-        private void todayPanel(Canvas c,ZonedDateTime now) {
-            heading(c,"calendar","Today",656,434);
-            PersonalData.Entry next=nextAppointment();
-            if(next==null) clipped(c,"Nothing scheduled",656,480,sp(Type.BODY),239,MUTED,regular);
-            else {
-                clipped(c,next.text,656,480,sp(Type.BODY),239,WHITE,semibold);
-                fit(c,appointmentTime(next),656,510,sp(Type.CAPTION),239,SECONDARY,regular);
-            }
-            text(c,"Tasks",656,556,sp(Type.CAPTION),MUTED,regular);
-            float baseline=590;
-            for(PersonalData.Entry task:personal.tasks()) {
-                if(personal.done(task.id) || baseline>660) break;
-                paint.setColor(SECONDARY); paint.setStrokeWidth(2); paint.setStyle(Paint.Style.STROKE);
-                c.drawCircle(663,baseline-7,6,paint); paint.setStyle(Paint.Style.FILL);
-                clipped(c,task.text,681,baseline,sp(Type.BODY),214,WHITE,medium);
-                baseline+=32;
-            }
-            if(baseline==590) text(c,"Nothing open",656,baseline,sp(Type.BODY),MUTED,regular);
-            fit(c,progressLine(),656,699,sp(Type.CAPTION),239,SECONDARY,medium);
         }
 
         private void weatherPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean recent) {
@@ -1275,7 +1252,7 @@ public final class DashboardActivity extends AppCompatActivity {
                 animated=true;
                 float x=WIDTH/2+(float)position.eastNm*unitsPerMile;
                 float y=HEIGHT/2-(float)position.northNm*unitsPerMile;
-                if(x<20 || x>WIDTH-20 || y<20 || y>HEIGHT-20) continue;
+                if(x<20 || x>WIDTH-20 || y<129 || y>HEIGHT-20) continue;
                 visible=true;
                 paint.setColor(BACKGROUND); paint.setStyle(Paint.Style.FILL); c.drawRoundRect(x-20,y-20,x+20,y+20,GlassDashboardTheme.RADIUS,GlassDashboardTheme.RADIUS,paint);
                 paint.setColor(INFO); paint.setStrokeWidth(1.3f); paint.setStyle(Paint.Style.STROKE); c.drawRoundRect(x-20,y-20,x+20,y+20,GlassDashboardTheme.RADIUS,GlassDashboardTheme.RADIUS,paint);
@@ -1294,11 +1271,7 @@ public final class DashboardActivity extends AppCompatActivity {
                     centered(c,flight.details,labelX+width/2,labelY+22,sp(Type.CAPTION),SECONDARY,regular);
                 }
             }
-            if(visible) {
-                boolean reminder=HydrationReminder.promptActive(getContext()) || !WellnessReminder.prompt(getContext()).isEmpty();
-                float center=reminder?742:480;
-                centered(c,"ADS-B · adsb.lol",center,46,sp(Type.CAPTION),MUTED,regular);
-            }
+            if(visible) centered(c,"ADS-B · adsb.lol",WIDTH/2,742,sp(Type.CAPTION),MUTED,regular);
             if(animated) animationDelay=40;
         }
 
@@ -1341,14 +1314,13 @@ public final class DashboardActivity extends AppCompatActivity {
                 paint.setStyle(Paint.Style.FILL); paint.setColor(Md.CONTAINER);
                 for(RectF card:GlassDashboardTheme.CARDS) c.drawRoundRect(card,GlassDashboardTheme.RADIUS,GlassDashboardTheme.RADIUS,paint);
             }
-            header(c);
             moonHeader(c,lunar);
             clockPanel(c,now);
             aqiPanel(c,aq,airRecent);
             weatherPanel(c,weatherNow,now,weatherRecent);
             solarPath(c,now,weatherNow,weatherRecent);
-            todayPanel(c,now);
-            panchangaPanel(c,now);
+            heading(c,"timer","Daily focus",656,434);
+            c.translate(0,12); panchangaPanel(c,now);
             c.restore();
         }
 
@@ -1356,8 +1328,6 @@ public final class DashboardActivity extends AppCompatActivity {
             c.save(); c.translate(offsetX(),offsetY()); c.scale(scale(),scale());
             if(sunLayer!=null) { frame=c; sunLayer.run(); }
             aircraftOverlay(c);
-            if((accessibilityFocus==HYDRATION_CONTROL || accessibilityFocus==WELLNESS_CONTROL) &&
-                controlBounds(accessibilityFocus).isEmpty()) accessibilityFocus=View.NO_ID;
             if(accessibilityFocus!=View.NO_ID) {
                 paint.setColor(WHITE); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3);
                 c.drawRoundRect(controlBounds(accessibilityFocus),GlassDashboardTheme.RADIUS,GlassDashboardTheme.RADIUS,paint); paint.setStyle(Paint.Style.FILL);

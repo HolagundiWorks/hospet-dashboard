@@ -43,15 +43,37 @@ final class NotesView extends LinearLayout {
     private NoteStore.Note open;
     private TextKeyboard keyboard;
     private TextView done;
+    /** Asks for spoken words and hands them over. */
+    private java.util.function.Consumer<java.util.function.Consumer<String>> dictation;
 
     NotesView(Activity activity) {
         super(activity);
         this.activity=activity; store=new NoteStore(activity);
         regular=face(400); medium=face(500); semibold=face(600);
-        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.MARGIN),dp(Md.GAP),dp(Md.MARGIN));
+        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.GAP),dp(Md.GAP),dp(Md.MARGIN));
         // Holds the focus so that no field takes it, and raises the keyboard, unasked.
         setFocusableInTouchMode(true);
         showList();
+    }
+
+    void dictation(java.util.function.Consumer<java.util.function.Consumer<String>> source) { dictation=source; }
+
+    /** A new note of this kind, opened with these words in it. */
+    void begin(NoteStore.Kind kind,String text) {
+        closeNote();
+        NoteStore.Note note=store.create(kind); note.text=text;
+        store.save(note); show(note);
+    }
+
+    /** Adds spoken sentences to the end of the note. */
+    private void dictate(NoteStore.Note note) {
+        hideKeyboard();
+        dictation.accept(said->{
+            String text=note.text.replaceAll("\\s+$","");
+            note.text=text.isEmpty()?said+".":text+(text.matches("(?s).*[.!?:,]")?" ":". ")+said+".";
+            store.save(note);
+            if(open==note) show(note);
+        });
     }
 
     /** The back button: puts the keyboard away, then leaves the note. False if the list is already showing. */
@@ -69,13 +91,11 @@ final class NotesView extends LinearLayout {
 
     private void showList() {
         open=null; keyboard=null; removeAllViews();
-        LinearLayout header=row(); header.setBackground(Md.shape(activity,Md.CONTAINER)); header.setPadding(dp(Md.PAD),0,dp(4),0);
-        TextView heading=label("NOTES",Type.HEADER,WHITE,semibold); Brand.title(heading);
-        header.addView(heading,new LayoutParams(0,-1,1));
+        LinearLayout header=row();
         for(NoteStore.Kind kind:NoteStore.Kind.values()) {
             TextView add=action("+ "+kind.title,Md.ON_SECONDARY_CONTAINER,()->show(store.create(kind)));
             add.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Md.SECONDARY_CONTAINER));
-            LayoutParams size=new LayoutParams(-2,dp(32)); size.setMargins(dp(4),0,0,0);
+            LayoutParams size=new LayoutParams(0,-1,1); size.setMargins(header.getChildCount()==0?0:dp(Md.GAP),0,0,0);
             header.addView(add,size);
         }
         addView(header,new LayoutParams(-1,dp(Md.BAR)));
@@ -119,6 +139,7 @@ final class NotesView extends LinearLayout {
             header.addView(unit(note,"Metric",false),new LayoutParams(-2,dp(30)));
             header.addView(unit(note,"Imperial",true),new LayoutParams(-2,dp(30)));
         }
+        if(note.kind==NoteStore.Kind.BLANK && dictation!=null) header.addView(action("Dictate",BLUE,()->dictate(note)),new LayoutParams(-2,-1));
         header.addView(action("Share PDF",BLUE,()->share(note)),new LayoutParams(-2,-1));
         header.addView(action("Delete",RED,()->confirmDelete(note)),new LayoutParams(-2,-1));
         addView(header,new LayoutParams(-1,dp(Md.BAR)));

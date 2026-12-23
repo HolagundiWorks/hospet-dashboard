@@ -15,11 +15,32 @@ function Invoke-BuildTool($program, [string[]]$arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$program failed ($LASTEXITCODE)" }
 }
 
+function Hide-ParameterNames($path) {
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $latin = [Text.Encoding]::GetEncoding(28591)
+    $zip = [IO.Compression.ZipFile]::Open($path, 'Update')
+    try {
+        foreach ($entry in @($zip.Entries | Where-Object { $_.Name -like '*.class' })) {
+            $stream = $entry.Open()
+            $bytes = New-Object IO.MemoryStream
+            $stream.CopyTo($bytes)
+            $text = $latin.GetString($bytes.ToArray())
+            if ($text.Contains('MethodParameters')) {
+                $changed = $latin.GetBytes($text.Replace('MethodParameters', 'xethodParameters'))
+                $stream.Position = 0
+                $stream.Write($changed, 0, $changed.Length)
+            }
+            $stream.Dispose()
+        }
+    } finally { $zip.Dispose() }
+}
+
 # Material Components and the AndroidX libraries they need, in tools\libs. Each is unpacked and compiled once.
 $libraries = Join-Path $out 'libs'
 New-Item -ItemType Directory -Force $libraries | Out-Null
 $jar = Join-Path $jdk 'bin\jar.exe'
 $aapt = Join-Path $buildTools 'aapt2.exe'
+$native = Join-Path $out 'native'
 $jars = @(); $resourceSets = @(); $packages = @()
 foreach ($library in Get-ChildItem -LiteralPath (Join-Path $tools 'libs') -File | Sort-Object Name) {
     # Since Kotlin 1.8 the jdk7 and jdk8 jars are part of the standard library itself.
@@ -32,12 +53,23 @@ foreach ($library in Get-ChildItem -LiteralPath (Join-Path $tools 'libs') -File 
         Push-Location $unpacked
         try { Invoke-BuildTool $jar @('xf', $library.FullName) } finally { Pop-Location }
         # Resources for Android versions newer than the platform we build with cannot be linked, and the phone runs 12.
+        # This d8 stops at nameless method parameters, which JNA is compiled with. Under another name of the same length
+        # the label is an unknown one, which every reader of class files skips.
+        if ($library.Name -like 'jna-*') { Hide-ParameterNames (Join-Path $unpacked 'classes.jar') }
         Get-ChildItem -Path (Join-Path $unpacked 'res') -Directory -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -match '-v(\d+)$' -and [int]$Matches[1] -gt 31 } | Remove-Item -Recurse -Force
     }
     $classesJar = Join-Path $unpacked 'classes.jar'
     if (Test-Path -LiteralPath $classesJar) { $jars += $classesJar }
     $packages += ([xml](Get-Content -LiteralPath (Join-Path $unpacked 'AndroidManifest.xml') -Raw)).manifest.package
+    # The phone is ARM; the libraries for other processors would only add weight.
+    foreach ($abi in 'arm64-v8a', 'armeabi-v7a') {
+        Get-ChildItem -Path (Join-Path $unpacked "jni\$abi\*.so") -ErrorAction SilentlyContinue | ForEach-Object {
+            $target = Join-Path $native "lib\$abi"
+            New-Item -ItemType Directory -Force $target | Out-Null
+            Copy-Item -LiteralPath $_.FullName -Destination $target
+        }
+    }
     $resources = Join-Path $unpacked 'res'
     if ((Test-Path -LiteralPath $resources) -and (Get-ChildItem -LiteralPath $resources -Recurse -File)) {
         if (-not (Test-Path -LiteralPath $compiledSet)) { Invoke-BuildTool $aapt @('compile','--dir',$resources,'-o',$compiledSet) }
@@ -61,6 +93,9 @@ Invoke-BuildTool $jar @('cf',$appJar,'-C',$classes,'.')
 Remove-Item -Path (Join-Path $dex '*.dex') -ErrorAction SilentlyContinue
 Invoke-BuildTool (Join-Path $buildTools 'd8.bat') (@('--lib',$androidJar,'--min-api','26','--release','--output',$dex,$appJar) + $jars)
 Invoke-BuildTool $jar @('uf',$unsigned,'-C',$dex,'.')
+Invoke-BuildTool $jar @('uf',$unsigned,'-C',$native,'lib')
+# Not through aapt2, which writes folders inside an assets folder with backslashes on Windows.
+Invoke-BuildTool $jar @('uf',$unsigned,'-C',(Join-Path $tools 'voice'),'assets')
 $aligned = Join-Path $out 'dashboard-aligned.apk'
 Invoke-BuildTool (Join-Path $buildTools 'zipalign.exe') @('-f','4',$unsigned,$aligned)
 $key = Join-Path $project 'dashboard-local.jks'

@@ -59,15 +59,25 @@ final class PomodoroTimer {
         } else if (state.remaining>0) {
             long end = System.currentTimeMillis()+state.remaining;
             edit.putLong(DEADLINE, end).apply();
-            AlarmManager alarms = (AlarmManager)context.getSystemService(Context.ALARM_SERVICE);
-            PendingIntent pending = alarmIntent(context, end);
-            try {
-                if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
-                    alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, end, pending);
-                } else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, end, pending);
-            } catch (SecurityException e) {
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, end, pending);
-            }
+            arm(context, end);
+        }
+    }
+
+    /** Sets the alarm of a running timer again: a restart of the phone clears it. */
+    static synchronized void restore(Context context) {
+        State state = state(context);
+        if (state.running) arm(context, store(context).getLong(DEADLINE, 0));
+    }
+
+    private static void arm(Context context, long end) {
+        AlarmManager alarms = (AlarmManager)context.getSystemService(Context.ALARM_SERVICE);
+        PendingIntent pending = alarmIntent(context, end);
+        try {
+            if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, end, pending);
+            } else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, end, pending);
+        } catch (SecurityException e) {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, end, pending);
         }
     }
 

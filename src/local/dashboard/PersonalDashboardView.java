@@ -32,15 +32,12 @@ final class PersonalDashboardView extends LinearLayout {
     private static final int BLUE=Md.PRIMARY, CYAN=Md.PRIMARY, GREEN=Md.SUCCESS;
     private static final DateTimeFormatter TIME=DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH);
     private static final DateTimeFormatter EVENT=DateTimeFormatter.ofPattern("EEE, dd MMM · h:mm a",Locale.ENGLISH);
-    private static final int DIAL_SIZE=248;
     private final Activity activity;
     private final PersonalData data;
     private final Typeface regular,medium,semibold;
-    private final TextView headerTime,prompt,agendaCountdown,wellnessNext;
-    private TextView briefing;
+    private final TextView agendaCountdown,wellnessNext;
     private LinearLayout agendaBody,tasksBody,wellnessBody,followBody,hydrationBody;
     private PersonalData.Entry nextAppointment;
-    private PomodoroView pomodoro;
     private LocalDate renderedDay;
     private String renderedWater="";
 
@@ -48,48 +45,15 @@ final class PersonalDashboardView extends LinearLayout {
         super(activity);
         this.activity=activity; data=new PersonalData(activity);
         regular=face(400); medium=face(500); semibold=face(600);
-        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(8),dp(8),dp(4),dp(8));
-        LinearLayout header=row(); header.setPadding(dp(Md.PAD),0,dp(Md.PAD),0); card(header);
-        TextView title=label(page==Page.PLAN?"PLAN":"HEALTH",Type.HEADER,WHITE,semibold); Brand.title(title);
-        header.addView(title,new LayoutParams(-2,-1));
-        android.widget.FrameLayout middle=new android.widget.FrameLayout(activity);
-        prompt=label("",Type.HEADER,CYAN,semibold); prompt.setGravity(Gravity.CENTER);
-        prompt.setOnClickListener(v->{
-            if(HydrationReminder.promptActive(activity)) HydrationReminder.logGlass(activity,true);
-            else WellnessReminder.dismiss(activity);
-            updateClock();
-        });
-        if(page==Page.PLAN) {
-            // The day in one line, in the top bar; a reminder takes its place while there is one.
-            briefing=label("",Type.BODY,SECONDARY,regular); briefing.setSingleLine(true); briefing.setEllipsize(TextUtils.TruncateAt.END);
-            middle.addView(briefing,new android.widget.FrameLayout.LayoutParams(-1,-1));
-        }
-        middle.addView(prompt,new android.widget.FrameLayout.LayoutParams(-1,-1));
-        LayoutParams between=new LayoutParams(0,-1,1); between.setMargins(dp(24),0,dp(16),0);
-        header.addView(middle,between);
-        headerTime=label("",Type.HEADER,SECONDARY,medium); headerTime.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-        header.addView(headerTime,new LayoutParams(-2,-1));
-        addView(header,spaced(-1,dp(Md.BAR),0));
+        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(8),dp(4),dp(4),dp(8));
 
         agendaCountdown=label("",Type.HEADLINE,CYAN,semibold);
         wellnessNext=label("",Type.CAPTION,MUTED,regular);
         LinearLayout columns=row();
         if(page==Page.PLAN) {
-            pomodoro=new PomodoroView(activity,this::updateClock);
-            // Daily focus down the left; tasks above follow-ups and site visits on the right.
-            LinearLayout focus=column(); focus.setPadding(dp(Md.PAD),dp(4),dp(Md.PAD),dp(Md.PAD)); card(focus);
-            focus.addView(icon(label("Daily focus",Type.TITLE,WHITE,semibold),"carbon_timer",CYAN),new LayoutParams(-1,dp(32)));
-            LinearLayout stage=column(); stage.setGravity(Gravity.CENTER);
-            stage.addView(pomodoro,new LayoutParams(dp(DIAL_SIZE),dp(DIAL_SIZE)));
-            focus.addView(stage,new LayoutParams(-1,0,1));
-            columns.addView(focus,spaced(dp(DIAL_SIZE+2*Md.PAD),-1,0));
-            LinearLayout right=column(),upper=row(),lower=row();
-            tasksBody=section(upper,"Tasks","+",()->editTask(null));
-            right.addView(upper,new LayoutParams(-1,0,1));
-            followBody=section(lower,"Follow-up","+",()->editFollowUp(null));
-            agendaBody=section(lower,"Site visits/meetings","+",()->editAppointment(null));
-            right.addView(lower,new LayoutParams(-1,0,1));
-            columns.addView(right,new LayoutParams(0,-1,1));
+            tasksBody=section(columns,"Tasks","+",()->editTask(null));
+            followBody=section(columns,"Follow-up","+",()->editFollowUp(null));
+            agendaBody=section(columns,"Site visits/meetings","+",()->editAppointment(null));
         } else {
             // Daily actions across the top, most frequent first; reminder settings sit quietly underneath.
             hydrationBody=section(columns,"Hydration","",null);
@@ -130,7 +94,7 @@ final class PersonalDashboardView extends LinearLayout {
             i->AmbientPlayer.playing()==modes[i]?"ic_pause":"ic_play",
             i->{ if(AmbientPlayer.playing()!=null) AmbientPlayer.play(activity,modes[i]); },
             i->{ if(AmbientPlayer.playing()==modes[i]) AmbientPlayer.stop(); else AmbientPlayer.play(activity,modes[i]); });
-        AmbientPlayer.onStopped(dial::refresh);
+        AmbientPlayer.onStopped(()->{ if(AmbientPlayer.playing()==null) dial.refresh(); else dial.choose(AmbientPlayer.playing().ordinal()); });
         body.addView(dial,new LayoutParams(-1,dp(216)));
     }
     /** The music's licence asks for its author to be named where it is used. */
@@ -218,28 +182,16 @@ final class PersonalDashboardView extends LinearLayout {
     void updateClock() {
         ZonedDateTime now=ZonedDateTime.now(PersonalData.HOSPET);
         if(!now.toLocalDate().equals(renderedDay)) { refresh(); return; }
-        headerTime.setText(now.format(DateTimeFormatter.ofPattern("EEE, dd MMM · h:mm a",Locale.ENGLISH)));
-        String notice=HydrationReminder.promptActive(activity)?"Drink water · +1 glass":WellnessReminder.prompt(activity);
-        prompt.setText(notice); prompt.setClickable(!notice.isEmpty());
         if(nextAppointment!=null) {
             long minutes=Math.max(0,(nextAppointment.time-System.currentTimeMillis()+59999)/60000);
             if(nextAppointment.time<System.currentTimeMillis()) renderAgenda();
             else agendaCountdown.setText(minutes>=1440?minutes/1440+"d "+minutes%1440/60+"h":minutes>=60?minutes/60+"h "+minutes%60+"m":minutes+" min");
         }
-        if(briefing!=null) { briefing.setText(briefingText(now)); briefing.setVisibility(notice.isEmpty()?VISIBLE:INVISIBLE); }
-        if(pomodoro!=null) pomodoro.update();
         if(wellnessBody!=null) {
             if(!renderedWater.equals(water())) renderHydration();
             WellnessSchedule.Slot next=WellnessReminder.next(activity);
             wellnessNext.setText(next==null?"All off":"Next · "+WellnessSchedule.LABELS[next.kind]+" · "+TIME.format(Instant.ofEpochMilli(next.time).atZone(PersonalData.HOSPET)));
         }
-    }
-    private String briefingText(ZonedDateTime now) {
-        int tasks=0;
-        for(PersonalData.Entry task:data.tasks()) if(!data.done(task.id)) tasks++;
-        String appointment=nextAppointment==null?null:nextAppointment.text+" · "+EVENT.format(Instant.ofEpochMilli(nextAppointment.time).atZone(PersonalData.HOSPET));
-        return Briefing.compose(now.getHour(),appointment,tasks,
-            HydrationReminder.glassesToday(activity),DashboardSettings.hydrationGoal(DashboardSettings.store(activity)));
     }
     private String water() {
         return HydrationReminder.glassesToday(activity)+" / "+DashboardSettings.hydrationGoal(DashboardSettings.store(activity));
@@ -357,6 +309,15 @@ final class PersonalDashboardView extends LinearLayout {
         dialog[0]=Popup.page(activity,title,body,actions.toArray(new Popup.Action[0]));
         keyboard.follow();
     }
+    /** Opens the page for a new entry with these words already in it; nothing is stored until Save. */
+    void begin(VoiceCommand.Act act,String text) {
+        if(act==VoiceCommand.Act.TASK) newItem("task",text,value->data.task(null,value));
+        else if(act==VoiceCommand.Act.FOLLOW_UP) newItem("follow-up",text,value->data.followUp(null,value));
+        else appointment(null,text);
+    }
+    private void newItem(String kind,String text,java.util.function.Consumer<String> store) {
+        entry("New "+kind,text,"Describe the "+kind,"Enter the "+kind,null,value->{ store.accept(value); return true; },null);
+    }
     private void editTask(PersonalData.Entry task) {
         editItem("task",task,value->data.task(task==null?null:task.id,value),()->data.removeTask(task.id));
     }
@@ -373,7 +334,7 @@ final class PersonalDashboardView extends LinearLayout {
     }
     private LinearLayout dateControls(DateChoice choice) {
         LinearLayout controls=row();
-        DateTimeFormatter day=DateTimeFormatter.ofPattern("EEE, dd MMM yyyy");
+        DateTimeFormatter day=DateTimeFormatter.ofPattern("EEE, dd MMM yyyy",Locale.ENGLISH);
         TextView date=Popup.button(activity,choice.value.format(day),Popup.TONAL,()->{});
         TextView time=Popup.button(activity,TIME.format(choice.value),Popup.TONAL,()->{});
         date.setOnClickListener(v->DateTimePopup.date(activity,choice.value.toLocalDate(),picked->{
@@ -389,9 +350,10 @@ final class PersonalDashboardView extends LinearLayout {
         controls.addView(time,second);
         return controls;
     }
-    private void editAppointment(PersonalData.Entry entry) {
+    private void editAppointment(PersonalData.Entry entry) { appointment(entry,entry==null?"":entry.text); }
+    private void appointment(PersonalData.Entry entry,String text) {
         DateChoice date=new DateChoice(entry==null?ZonedDateTime.now(PersonalData.HOSPET).plusHours(1).withSecond(0).withNano(0):Instant.ofEpochMilli(entry.time).atZone(PersonalData.HOSPET));
-        entry(entry==null?"New site visit or meeting":"Edit site visit or meeting",entry==null?"":entry.text,"Site or meeting","Enter a title",
+        entry(entry==null?"New site visit or meeting":"Edit site visit or meeting",text,"Site or meeting","Enter a title",
             dateControls(date),value->{ data.appointment(entry==null?null:entry.id,value,date.value.toInstant().toEpochMilli()); return true; },
             entry==null?null:()->data.removeAppointment(entry.id));
     }

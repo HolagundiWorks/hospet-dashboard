@@ -36,6 +36,10 @@ public final class ArchiCalcTest {
         same("12' 0\"",ArchiCalc.feetAndInches(new BigDecimal("11.999")));
         same("-0' 1/2\"",ArchiCalc.feetAndInches(ArchiCalc.measure("-0.0127").feet()));
         rejects("1/0"); rejects("(1+"); rejects("2+"); rejects("1..2"); rejects("(2)(3)");
+        // A very long number is shown rather than failing: it once closed the app each time its note was opened.
+        String huge=ArchiCalc.feetAndInches(new java.math.BigDecimal("99999999999999999999.5"));
+        if(!huge.equals("99,999,999,999,999,999,999' 6\"")) throw new AssertionError(huge);
+        if(!ArchiCalc.feetAndInches(new java.math.BigDecimal("-3")).equals("-3' 0\"") || !ArchiCalc.feetAndInches(new java.math.BigDecimal("-0.0001")).equals("0' 0\"")) throw new AssertionError("Negative feet");
         System.out.println("ArchiCalcTest passed");
     }
 }

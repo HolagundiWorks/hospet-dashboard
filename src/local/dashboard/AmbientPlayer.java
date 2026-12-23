@@ -35,6 +35,12 @@ final class AmbientPlayer {
     /** The track now playing, or null. */
     static Track playing() { return playing; }
 
+    /** Turns the music down while ARLU is listening. */
+    static void quiet(boolean on) { if(recording!=null) recording.setVolume(on?.12f:1,on?.12f:1); }
+
+    /** Told when the music changes other than by a tap on its dial. */
+    static void changed() { if(listener!=null) listener.run(); }
+
     /** Told when something else, such as a call or another player, stops the sound. */
     static void onStopped(Runnable changed) { listener=changed; }
 
