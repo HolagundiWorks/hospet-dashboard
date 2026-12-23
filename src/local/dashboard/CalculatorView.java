@@ -16,7 +16,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
- * Landscape architect's calculator: the answer, the entry below it and a receipt-style tape on the left, and one even key grid on the
+ * Landscape architect's calculator: the result over a receipt-style tape on the left, and the entry over one even key grid on the
  * right with digits, then paired units, brackets and operators, then clear, delete and equals.
  */
 final class CalculatorView extends LinearLayout {
