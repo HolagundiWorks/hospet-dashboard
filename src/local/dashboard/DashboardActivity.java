@@ -326,13 +326,7 @@ public final class DashboardActivity extends AppCompatActivity {
     private void exportBackup() {
         if(android.os.Build.VERSION.SDK_INT<29) { Md.toast(launcherPanel,"Export needs Android 10"); return; }
         try {
-            android.net.Uri file=Backup.export(this,"ARLU backup");
-            android.content.Intent send=new android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/json")
-                .putExtra(android.content.Intent.EXTRA_STREAM,file).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            send.setClipData(android.content.ClipData.newUri(getContentResolver(),"ARLU backup",file));
-            // Asked first: with one app that takes files, Android opens it at once instead of a list.
-            Popup.show(this,"Backup saved",Popup.text(this,"It is in Downloads/ARLU on this phone. Keep a copy elsewhere too.",Type.TITLE,Md.ON_SURFACE),560,
-                Popup.run("Send",Popup.TONAL,()->startActivity(android.content.Intent.createChooser(send,"Send the backup"))),Popup.run("Done",Popup.FILLED,()->{}));
+            SendToPc.offer(this,"Backup saved",Backup.export(this,"ARLU backup"),"application/json");
         } catch(java.io.IOException | RuntimeException error) {
             android.util.Log.w("ARLU","Could not export",error);
             Md.toast(launcherPanel,"Could not save the backup");
@@ -371,10 +365,15 @@ public final class DashboardActivity extends AppCompatActivity {
         catch(android.content.pm.PackageManager.NameNotFoundException unlikely) { }
         android.widget.LinearLayout body=new android.widget.LinearLayout(this);
         body.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.widget.ImageView logo=new android.widget.ImageView(this);
+        logo.setImageDrawable(Brand.logo(this,52)); logo.setContentDescription("ARLU");
+        android.widget.LinearLayout.LayoutParams place=new android.widget.LinearLayout.LayoutParams(-2,-2);
+        place.setMargins(0,Math.round(Md.GAP*getResources().getDisplayMetrics().density),0,Math.round(Md.PAD*getResources().getDisplayMetrics().density));
+        body.addView(logo,place);
         body.addView(Popup.text(this,"The Architect's Launcher",Type.HEADLINE,Md.PRIMARY));
         body.addView(Popup.text(this,"Version "+version,Type.BODY,Md.ON_SURFACE_VARIANT));
         body.addView(Popup.text(this,"\nDeveloped by HolagundiWorks\ngithub.com/HolagundiWorks",Type.TITLE,Md.ON_SURFACE));
-        Popup.show(this,"ARLU",body,480,Popup.close("Close"));
+        Popup.show(this,"About",body,480,Popup.close("Close"));
     }
 
     private String asset(String name) {
@@ -649,11 +648,11 @@ public final class DashboardActivity extends AppCompatActivity {
                 case WIND_CONTROL: return windHit;
                 case HYDRATION_CONTROL:
                     if(!HydrationReminder.promptActive(getContext())) return new RectF();
-                    float center=471;
+                    float center=534;
                     return new RectF(center-145,22,center+145,94);
                 case WELLNESS_CONTROL:
                     if(HydrationReminder.promptActive(getContext()) || WellnessReminder.prompt(getContext()).isEmpty()) return new RectF();
-                    float wellnessCenter=471;
+                    float wellnessCenter=534;
                     return new RectF(wellnessCenter-145,22,wellnessCenter+145,94);
                 default: return new RectF();
             }
@@ -927,14 +926,17 @@ public final class DashboardActivity extends AppCompatActivity {
 
         private void header(Canvas c) {
             float baseline=67;
-            text(c,"HOSPET / IST",47,baseline,sp(Type.HEADER),WHITE,semibold);
+            float tall=Brand.beside(sp(Type.HEADER)), gap=sp(12), rule=47+Brand.width(tall)+gap;
+            Brand.draw(c,47,baseline,tall,WHITE);
+            fill(c,rule,baseline-sp(14),rule+sp(1),baseline+sp(4),Md.OUTLINE_VARIANT);
+            text(c,"HOSPET / IST",rule+sp(1)+gap,baseline,sp(Type.HEADER),WHITE,semibold);
             String level=battery<0?"--":battery+"%";
             paint.setTypeface(medium); paint.setTextSize(sp(Type.HEADER));
             text(c,level,895-paint.measureText(level),baseline,sp(Type.HEADER),batteryColor(),medium);
             if(HydrationReminder.promptActive(getContext()))
-                centered(c,"Drink water · +1 glass",471,baseline,sp(Type.HEADER),HYDRATION_ACCENT,semibold);
+                centered(c,"Drink water · +1 glass",534,baseline,sp(Type.HEADER),HYDRATION_ACCENT,semibold);
             else if(!WellnessReminder.prompt(getContext()).isEmpty())
-                centered(c,WellnessReminder.prompt(getContext()),471,baseline,sp(Type.HEADER),SUCCESS,semibold);
+                centered(c,WellnessReminder.prompt(getContext()),534,baseline,sp(Type.HEADER),SUCCESS,semibold);
         }
 
         private void moonHeader(Canvas c, MoonDisplay.Snapshot lunar) {
@@ -1294,7 +1296,7 @@ public final class DashboardActivity extends AppCompatActivity {
             }
             if(visible) {
                 boolean reminder=HydrationReminder.promptActive(getContext()) || !WellnessReminder.prompt(getContext()).isEmpty();
-                float center=reminder?720:480;
+                float center=reminder?742:480;
                 centered(c,"ADS-B · adsb.lol",center,46,sp(Type.CAPTION),MUTED,regular);
             }
             if(animated) animationDelay=40;

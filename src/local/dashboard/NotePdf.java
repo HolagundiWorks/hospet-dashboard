@@ -23,7 +23,7 @@ import java.util.Map;
 
 /** A note as an A4 PDF in Downloads: tables lie sideways, blank notes stand upright. Needs Android 10. */
 final class NotePdf {
-    private static final int LONG=842, SHORT=595, MARGIN=40;
+    private static final int LONG=842, SHORT=595, MARGIN=40, LOGO=26;
     private static final DateTimeFormatter STAMP=DateTimeFormatter.ofPattern("EEE, dd MMM yyyy · h:mm a",Locale.ENGLISH);
 
     private final PdfDocument document=new PdfDocument();
@@ -68,6 +68,8 @@ final class NotePdf {
 
     private void write(NoteStore.Note note) {
         newPage();
+        Brand.draw(canvas,MARGIN,y+LOGO,LOGO,0xff161616);
+        y+=LOGO+16;
         paragraph(note.title.trim().isEmpty()?note.kind.title:note.title.trim(),paint(18,true));
         paragraph(note.kind.title+" · "+STAMP.format(Instant.ofEpochMilli(note.created).atZone(PersonalData.HOSPET)),paint(9,false));
         y+=10;
@@ -147,6 +149,7 @@ final class NotePdf {
         canvas=page.getCanvas();
         y=MARGIN;
         TextPaint small=paint(8,false);
+        canvas.drawText("ARLU · The Architect's Launcher",MARGIN,height-MARGIN/2f,small);
         canvas.drawText("Page "+number,width-MARGIN-small.measureText("Page "+number),height-MARGIN/2f,small);
     }
 

@@ -210,7 +210,7 @@ final class LauncherPanel extends FrameLayout {
         screen.setBackgroundColor(BLACK);
         screen.setPadding(dp(Md.MARGIN), dp(Md.MARGIN), dp(Md.GAP), dp(Md.MARGIN));
         TextView title = new TextView(activity);
-        title.setText("APPS / IST"); title.setTypeface(Md.font(600)); title.setTextSize(Type.HEADER); title.setTextColor(WHITE);
+        title.setText("APPS"); title.setTypeface(Md.font(600)); title.setTextSize(Type.HEADER); Brand.title(title); title.setTextColor(WHITE);
         title.setGravity(Gravity.CENTER_VERTICAL);
         title.setBackground(Md.shape(activity, Md.CONTAINER)); title.setPadding(dp(Md.PAD), 0, dp(Md.PAD), 0);
         screen.addView(title, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(Md.BAR)));

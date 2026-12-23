@@ -70,7 +70,8 @@ final class NotesView extends LinearLayout {
     private void showList() {
         open=null; keyboard=null; removeAllViews();
         LinearLayout header=row(); header.setBackground(Md.shape(activity,Md.CONTAINER)); header.setPadding(dp(Md.PAD),0,dp(4),0);
-        header.addView(label("NOTES / IST",Type.HEADER,WHITE,semibold),new LayoutParams(0,-1,1));
+        TextView heading=label("NOTES",Type.HEADER,WHITE,semibold); Brand.title(heading);
+        header.addView(heading,new LayoutParams(0,-1,1));
         for(NoteStore.Kind kind:NoteStore.Kind.values()) {
             TextView add=action("+ "+kind.title,Md.ON_SECONDARY_CONTAINER,()->show(store.create(kind)));
             add.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Md.SECONDARY_CONTAINER));
@@ -214,18 +215,14 @@ final class NotesView extends LinearLayout {
             total==null?"":ArchiCalc.number(total.quantity),total==null?"":total.uom};
     }
 
-    /** Saves the note as a PDF in Downloads and offers it to Quick Share or any other app that takes PDFs. */
+    /** Saves the note as a PDF in Downloads and offers to send it to the computer or another app. */
     private void share(NoteStore.Note note) {
         hideKeyboard();
         if(note.empty()) { toast("Nothing to share yet"); return; }
         if(android.os.Build.VERSION.SDK_INT<29) { toast("PDF export needs Android 10"); return; }
         try {
             android.net.Uri pdf=NotePdf.export(activity,note);
-            android.content.Intent send=new android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/pdf")
-                .putExtra(android.content.Intent.EXTRA_STREAM,pdf).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            send.setClipData(android.content.ClipData.newUri(activity.getContentResolver(),NotePdf.fileName(note),pdf));
-            toast("Saved to Downloads/ARLU");
-            activity.startActivity(android.content.Intent.createChooser(send,"Share "+NotePdf.fileName(note)));
+            SendToPc.offer(activity,"PDF saved",pdf,"application/pdf");
         } catch(java.io.IOException | RuntimeException error) {
             android.util.Log.w("NotesView","Could not export the note",error);
             toast("Could not make the PDF");

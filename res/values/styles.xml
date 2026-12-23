@@ -16,6 +16,7 @@
         <item name="colorOutlineVariant">#525252</item>
         <item name="colorError">#FA4D56</item>
         <item name="android:colorBackground">#161616</item>
+        <item name="android:windowSplashScreenBackground">#161616</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="shapeAppearanceCornerExtraSmall">@style/Corner</item>
         <item name="shapeAppearanceCornerSmall">@style/Corner</item>

@@ -82,7 +82,8 @@ final class CalculatorView extends LinearLayout {
         addView(left,leftSize);
 
         LinearLayout input=column(); input.setPadding(dp(Md.PAD),dp(8),dp(Md.PAD),dp(8)); input.setBackground(rounded(PANEL));
-        input.addView(label("ARCHI CALC",Type.CAPTION,MUTED,semibold),new LayoutParams(-1,dp(20)));
+        TextView title=label("ARCHI CALC",Type.CAPTION,MUTED,semibold); Brand.title(title);
+        input.addView(title,new LayoutParams(-1,dp(20)));
         entry=right("",Type.DISPLAY,WHITE,mono);
         // A long expression wraps and shrinks inside its box.
         entry.setMaxLines(3); shrink(entry,(int)Type.DISPLAY);

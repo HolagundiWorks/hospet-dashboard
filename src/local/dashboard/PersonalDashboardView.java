@@ -50,7 +50,7 @@ final class PersonalDashboardView extends LinearLayout {
         regular=face(400); medium=face(500); semibold=face(600);
         setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(8),dp(8),dp(4),dp(8));
         LinearLayout header=row(); header.setPadding(dp(Md.PAD),0,dp(Md.PAD),0); card(header);
-        TextView title=label(page==Page.PLAN?"PLAN / IST":"HEALTH / IST",Type.HEADER,WHITE,semibold);
+        TextView title=label(page==Page.PLAN?"PLAN":"HEALTH",Type.HEADER,WHITE,semibold); Brand.title(title);
         header.addView(title,new LayoutParams(-2,-1));
         android.widget.FrameLayout middle=new android.widget.FrameLayout(activity);
         prompt=label("",Type.HEADER,CYAN,semibold); prompt.setGravity(Gravity.CENTER);
