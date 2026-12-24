@@ -21,15 +21,7 @@ Personal information is stored on the phone; no online calendar account is neede
 
 ## ARTO
 
-ARTO, Architectural Tools ([apps/arto](apps/arto)), is a separate Android app, `ARTO.apk`. It is not a launcher: it opens from its icon beside the phone's other apps and is laid out for an upright screen. Plan, Notes and Site are ARLU's, and Archi Calc is built in. There is no Health screen, no night sky and no aircraft.
-
-- **Home** has the time with the tithi, which opens to show the whole Panchānga; one picture of the sun path with the weather, air quality and wind around it; and the daily focus timer.
-- **City**, in its settings, sets the place for the weather, air quality, sun path and Panchānga. 95 Indian cities are on the phone, and any other place in India can be searched for online.
-- **Panchānga** can be switched off. It is calculated on the phone for the chosen city (`Panchanga.java`: positions of the sun and moon after Meeus, Lahiri ayanamsa, values at sunrise), with months ending at the new moon or at the full moon. The Matha's published one for Karnataka can be chosen instead. The settings also link to the official [Rashtriya Panchang](https://packolkata.imd.gov.in/) of the Positional Astronomy Centre, India Meteorological Department, in 14 languages.
-
-The calculation is checked against NASA/JPL Horizons for 2026 and 2027: tithis change within about 1.3 minutes of it. It has not been compared with the printed Rashtriya Panchang, and does not give the solar day numbers of the Tamil, Malayalam, Bengali or Odia calendars.
-
-ARTO keeps its own data. A backup made by ARLU can be restored in ARTO, and the other way round.
+ARTO, Architectural Tools, has the same tools as an ordinary app for an upright phone, with a choice of city and a Panchānga calculated on the phone. It has a repository of its own: [HolagundiWorks/ARTO](https://github.com/HolagundiWorks/ARTO). A backup made by ARLU can be restored in ARTO, and the other way round.
 
 ## Security
 
@@ -116,17 +108,15 @@ The build-tools directory must contain `aapt2.exe`, `d8.bat`, `zipalign.exe` and
 ```powershell
 .\Build-Dashboard.ps1
 .\Build-Calculator.ps1
-.\Build-Arto.ps1
 ```
 
-The builds generate `ARLU.apk`, `ArchiCalc.apk` and `ARTO.apk`, signed with a local development key. Existing installations require the original signing key for updates. The key, SDK files, build outputs, APKs and device screenshots are excluded from Git.
+The builds generate `ARLU.apk` and `ArchiCalc.apk`, signed with a local development key. Existing installations require the original signing key for updates. The key, SDK files, build outputs, APKs and device screenshots are excluded from Git.
 
 Install the APKs using Android Debug Bridge:
 
 ```powershell
 adb install -r ARLU.apk
 adb install -r ArchiCalc.apk
-adb install -r ARTO.apk
 ```
 
 Select **ARLU** as the default Home app in Android settings. Daily focus on the Home screen is the circular Pomodoro timer with an eight-part ring inside it that fills as focus sessions finish, with the count under the time. Drag the outer focus ring clockwise to set a duration between zero and sixty minutes. Tap the time to start or pause, and double-tap it to reset to the selected duration. Changing the ring pauses the timer and prepares the selected duration.
@@ -137,7 +127,7 @@ The timer ring is blue for focus and green for breaks. The settings icon opens d
 
 ## Data and assets
 
-- [Open-Meteo](https://open-meteo.com/) supplies weather, modeled air quality and ARTO's city search, whose places are from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
+- [Open-Meteo](https://open-meteo.com/) supplies weather and modeled air quality.
 - [Sri Raghavendra Swamy Matha](https://srsmatha.org/panchanga.php) supplies the daily Panchānga and [festival calendar](https://srsmatha.org/panchangadays.php).
 - [NASA/JPL Horizons](https://ssd-api.jpl.nasa.gov/doc/horizons.html) supplies geocentric Sun and Moon longitude samples for the approximate Tithi ending, calculated by interpolating the next 12-degree lunar elongation boundary.
 - [NASA Scientific Visualization Studio](https://svs.gsfc.nasa.gov/) supplies Moon imagery and metadata. The bundled metadata covers 2026 and 2027.
@@ -161,13 +151,9 @@ foreach ($test in Get-ChildItem tests/*.java) {
 }
 ```
 
-The Panchānga check is apart, as ARTO has classes of its own:
+## Licence
 
-```powershell
-New-Item -ItemType Directory -Force out/arto-test | Out-Null
-& "$jdk/bin/javac.exe" -encoding UTF-8 -d out/arto-test apps/arto/src/local/dashboard/Panchanga.java tests/arto/PanchangaTest.java
-& "$jdk/bin/java.exe" -cp out/arto-test local.dashboard.PanchangaTest tests/arto
-```
+ARLU and Archi Calc are open source under the [Apache License 2.0](LICENSE). See also [NOTICE](NOTICE). The fonts, music, icons and data under Data and assets keep the licences of their authors.
 
 ## Developer
 
