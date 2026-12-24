@@ -21,11 +21,11 @@ final class DateTimePopup {
         LocalDate[] chosen={initial};
         YearMonth[] month={YearMonth.from(initial)};
         LinearLayout side=column(activity), grid=column(activity);
-        TextView large=Popup.text(activity,"",Type.DISPLAY,Md.ON_SURFACE);
+        TextView large=Popup.text(activity,"",Md.upright(activity)?Type.HEADLINE:Type.DISPLAY,Md.ON_SURFACE);
         TextView monthName=Popup.text(activity,"",Type.TITLE,Md.ON_SURFACE_VARIANT);
         Runnable[] draw=new Runnable[1];
         draw[0]=()->{
-            large.setText(chosen[0].format(DateTimeFormatter.ofPattern("EEE\nd MMM yyyy",Locale.ENGLISH)));
+            large.setText(chosen[0].format(DateTimeFormatter.ofPattern(Md.upright(activity)?"EEE, d MMM yyyy":"EEE\nd MMM yyyy",Locale.ENGLISH)));
             monthName.setText(month[0].format(DateTimeFormatter.ofPattern("MMMM yyyy",Locale.ENGLISH)));
             grid.removeAllViews();
             LinearLayout names=new LinearLayout(activity);
@@ -47,7 +47,7 @@ final class DateTimePopup {
                 grid.addView(line);
             }
         };
-        side.addView(large,new LinearLayout.LayoutParams(-1,0,1));
+        side.addView(large,high(activity));
         side.addView(monthName,new LinearLayout.LayoutParams(-1,dp(activity,28)));
         LinearLayout arrows=new LinearLayout(activity);
         arrows.addView(Popup.button(activity,"‹",Popup.TONAL,()->{ month[0]=month[0].minusMonths(1); draw[0].run(); }),cell(activity,44));
@@ -60,7 +60,7 @@ final class DateTimePopup {
     static void time(Activity activity,LocalTime initial,Consumer<LocalTime> picked) {
         LocalTime[] chosen={initial.withSecond(0).withNano(0)};
         LinearLayout side=column(activity), grids=new LinearLayout(activity);
-        TextView large=Popup.text(activity,"",Type.DISPLAY,Md.ON_SURFACE);
+        TextView large=Popup.text(activity,"",Md.upright(activity)?Type.HEADLINE:Type.DISPLAY,Md.ON_SURFACE);
         Runnable[] draw=new Runnable[1];
         draw[0]=()->{
             large.setText(chosen[0].format(DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH)));
@@ -74,7 +74,7 @@ final class DateTimePopup {
             int minute=chosen[0].getMinute();
             grids.addView(choices(activity,"Minute",minutes,minute%5==0?minute/5:-1,i->{ chosen[0]=chosen[0].withMinute(i*5); draw[0].run(); }),right);
         };
-        side.addView(large,new LinearLayout.LayoutParams(-1,0,1));
+        side.addView(large,high(activity));
         LinearLayout halves=new LinearLayout(activity);
         for(int i=0;i<2;i++) {
             int half=i;
@@ -92,8 +92,10 @@ final class DateTimePopup {
 
     private static void show(Activity activity,String title,View side,View grid,Runnable set) {
         LinearLayout body=new LinearLayout(activity);
-        body.addView(side,new LinearLayout.LayoutParams(dp(activity,200),dp(activity,264)));
-        LinearLayout.LayoutParams rest=new LinearLayout.LayoutParams(0,-2,1); rest.setMargins(dp(activity,20),0,0,0);
+        // Upright, the choice stands over the grids.
+        boolean upright=Md.upright(activity); if(upright) body.setOrientation(LinearLayout.VERTICAL);
+        body.addView(side,upright?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(dp(activity,200),dp(activity,264)));
+        LinearLayout.LayoutParams rest=upright?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1); rest.setMargins(upright?0:dp(activity,20),upright?dp(activity,8):0,0,0);
         body.addView(grid,rest);
         Popup.show(activity,title,body,640,Popup.close("Cancel"),Popup.run("Set",Popup.FILLED,set));
     }
@@ -121,4 +123,6 @@ final class DateTimePopup {
         return size;
     }
     private static int dp(Activity activity,float value) { return Math.round(value*activity.getResources().getDisplayMetrics().density); }
+
+    private static LinearLayout.LayoutParams high(Activity activity) { return Md.upright(activity)?new LinearLayout.LayoutParams(-1,dp(activity,36)):new LinearLayout.LayoutParams(-1,0,1); }
 }

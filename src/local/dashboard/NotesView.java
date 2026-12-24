@@ -34,6 +34,8 @@ final class NotesView extends LinearLayout {
     // Column headings and relative widths; the first is the serial number and the descriptions are left aligned.
     private static final String[] MEASURE_HEADS={"Sl","Description","Nos","Length","Breadth","Height/Depth","Total qty","UoM"};
     private static final float[] MEASURE_WIDTHS={.5f,2.4f,.7f,1.1f,1.1f,1.5f,1.1f,.8f};
+    /** The kinds as three buttons in an upright screen name them. */
+    private static final String[] SHORT={"Note","Measure","Selection"};
     private static final String[] SELECTION_HEADS={"Sl","Description","Selected item","Area/Quantity"};
     private static final float[] SELECTION_WIDTHS={.5f,3,3,1.6f};
 
@@ -43,6 +45,7 @@ final class NotesView extends LinearLayout {
     private NoteStore.Note open;
     private TextKeyboard keyboard;
     private TextView done;
+    private android.app.Dialog editing;
     /** Asks for spoken words and hands them over. */
     private java.util.function.Consumer<java.util.function.Consumer<String>> dictation;
 
@@ -50,7 +53,7 @@ final class NotesView extends LinearLayout {
         super(activity);
         this.activity=activity; store=new NoteStore(activity);
         regular=face(400); medium=face(500); semibold=face(600);
-        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.GAP),dp(Md.GAP),dp(Md.MARGIN));
+        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.GAP),dp(Md.upright(activity)?Md.MARGIN:Md.GAP),dp(Md.MARGIN));
         // Holds the focus so that no field takes it, and raises the keyboard, unasked.
         setFocusableInTouchMode(true);
         showList();
@@ -89,11 +92,19 @@ final class NotesView extends LinearLayout {
         return true;
     }
 
+    /** Whether the PC may change this note: not while it is being typed in here. */
+    boolean free(String id) { return open==null || !open.id.equals(id) || (keyboard==null && (editing==null || !editing.isShowing())); }
+    /** Shows what is stored now, after a change from the PC. */
+    void changed(String id) {
+        if(open==null) showList();
+        else if(open.id.equals(id)) { NoteStore.Note now=store.find(id); if(now==null) showList(); else show(now); }
+    }
+
     private void showList() {
         open=null; keyboard=null; removeAllViews();
-        LinearLayout header=row();
+        boolean upright=Md.upright(activity); LinearLayout header=row();
         for(NoteStore.Kind kind:NoteStore.Kind.values()) {
-            TextView add=action("+ "+kind.title,Md.ON_SECONDARY_CONTAINER,()->show(store.create(kind)));
+            TextView add=action("+ "+(upright?SHORT[kind.ordinal()]:kind.title),Md.ON_SECONDARY_CONTAINER,()->show(store.create(kind)));
             add.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Md.SECONDARY_CONTAINER));
             LayoutParams size=new LayoutParams(0,-1,1); size.setMargins(header.getChildCount()==0?0:dp(Md.GAP),0,0,0);
             header.addView(add,size);
@@ -135,14 +146,17 @@ final class NotesView extends LinearLayout {
         header.addView(title,name);
         done=action("Done",BLUE,this::hideKeyboard); done.setVisibility(GONE);
         header.addView(done,new LayoutParams(-2,-1));
+        // Upright, what can be done with the note stands in a row of its own.
+        boolean upright=Md.upright(activity); LinearLayout tools=upright?row():header;
         if(note.kind==NoteStore.Kind.MEASURE) {
-            header.addView(unit(note,"Metric",false),new LayoutParams(-2,dp(30)));
-            header.addView(unit(note,"Imperial",true),new LayoutParams(-2,dp(30)));
+            tools.addView(unit(note,"Metric",false),new LayoutParams(-2,dp(30)));
+            tools.addView(unit(note,"Imperial",true),new LayoutParams(-2,dp(30)));
         }
-        if(note.kind==NoteStore.Kind.BLANK && dictation!=null) header.addView(action("Dictate",BLUE,()->dictate(note)),new LayoutParams(-2,-1));
-        header.addView(action("Share PDF",BLUE,()->share(note)),new LayoutParams(-2,-1));
-        header.addView(action("Delete",RED,()->confirmDelete(note)),new LayoutParams(-2,-1));
-        addView(header,new LayoutParams(-1,dp(Md.BAR)));
+        if(upright) tools.addView(new View(activity),new LayoutParams(0,1,1));
+        if(note.kind==NoteStore.Kind.BLANK && dictation!=null) tools.addView(action("Dictate",BLUE,()->dictate(note)),new LayoutParams(-2,-1));
+        tools.addView(action("Share PDF",BLUE,()->share(note)),new LayoutParams(-2,-1));
+        tools.addView(action("Delete",RED,()->confirmDelete(note)),new LayoutParams(-2,-1));
+        addView(header,new LayoutParams(-1,dp(Md.BAR))); if(upright) addView(tools,new LayoutParams(-1,dp(Md.BAR)));
         TextView created=label(note.kind.title+" · "+stamp(note.created),Type.CAPTION,MUTED,regular);
         created.setPadding(dp(4),dp(6),0,dp(6));
         addView(created);
@@ -180,8 +194,8 @@ final class NotesView extends LinearLayout {
     private void table(NoteStore.Note note) {
         boolean measure=note.kind==NoteStore.Kind.MEASURE;
         float[] widths=measure?MEASURE_WIDTHS:SELECTION_WIDTHS;
-        addView(cells(measure?MEASURE_HEADS:SELECTION_HEADS,widths,SECONDARY,semibold),new LayoutParams(-1,dp(30)));
-        addView(rule(),new LayoutParams(-1,dp(1)));
+        boolean upright=Md.upright(activity);
+        if(!upright) { addView(cells(measure?MEASURE_HEADS:SELECTION_HEADS,widths,SECONDARY,semibold),new LayoutParams(-1,dp(30))); addView(rule(),new LayoutParams(-1,dp(1))); }
         LinearLayout body=column();
         Map<String,BigDecimal> sums=new LinkedHashMap<>();
         for(int i=0;i<note.rows.size();i++) {
@@ -191,9 +205,9 @@ final class NotesView extends LinearLayout {
             }
             String[] shown=shown(note,i);
             final int index=i;
-            LinearLayout line=cells(shown,widths,WHITE,regular);
+            LinearLayout line=upright?stacked(shown,measure):cells(shown,widths,WHITE,regular);
             line.setOnClickListener(v->editRow(note,index));
-            body.addView(line,new LayoutParams(-1,dp(38)));
+            body.addView(line,new LayoutParams(-1,upright?-2:dp(38)));
             body.addView(rule(),new LayoutParams(-1,dp(1)));
         }
         body.addView(action("+ Add row",BLUE,()->editRow(note,note.rows.size())),new LayoutParams(-2,dp(42)));
@@ -205,6 +219,17 @@ final class NotesView extends LinearLayout {
             TextView footer=label(text.toString(),Type.TITLE,CYAN,semibold); footer.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
             addView(footer,new LayoutParams(-1,dp(32)));
         }
+    }
+
+    /** A row in two lines: what it is and how much, over the figures it is made of. */
+    private LinearLayout stacked(String[] shown,boolean measure) {
+        LinearLayout whole=column(),top=row(); whole.setPadding(dp(4),dp(9),dp(4),dp(9));
+        TextView name=label(shown[0]+".  "+shown[1],Type.BODY,WHITE,medium); name.setMaxLines(3); name.setEllipsize(TextUtils.TruncateAt.END); top.addView(name,new LayoutParams(0,-2,1));
+        TextView much=label(measure?(shown[6]+" "+shown[7]).trim():shown[3],Type.BODY,WHITE,semibold); much.setPadding(dp(12),0,0,0); top.addView(much); whole.addView(top);
+        StringBuilder parts=new StringBuilder(shown[2]);
+        if(measure) for(int i=3;i<6;i++) if(!shown[i].isEmpty()) parts.append(parts.length()==0?"":" × ").append(shown[i]);
+        if(parts.length()>0) { TextView under=label(parts.toString(),Type.CAPTION,SECONDARY,regular); under.setPadding(0,dp(5),0,0); whole.addView(under); }
+        return whole;
     }
 
     private LinearLayout cells(String[] values,float[] widths,int color,Typeface font) {
@@ -243,7 +268,7 @@ final class NotesView extends LinearLayout {
         if(android.os.Build.VERSION.SDK_INT<29) { toast("PDF export needs Android 10"); return; }
         try {
             android.net.Uri pdf=NotePdf.export(activity,note);
-            SendToPc.offer(activity,"PDF saved",pdf,"application/pdf");
+            PcLink.offer(activity,"PDF saved",pdf,"application/pdf");
         } catch(java.io.IOException | RuntimeException error) {
             android.util.Log.w("NotesView","Could not export the note",error);
             toast("Could not make the PDF");
@@ -269,6 +294,7 @@ final class NotesView extends LinearLayout {
         };
         android.app.Dialog editor=note.kind==NoteStore.Kind.SELECTION?SelectionEditor.show(activity,index+1,adding,row,result)
             :MeasureEditor.show(activity,index+1,note.imperial,adding,row,result);
+        editing=editor;
         editor.setOnDismissListener(d->{ immersive(); if(open==note) show(note); });
     }
 
@@ -287,7 +313,7 @@ final class NotesView extends LinearLayout {
     }
 
     private void immersive() {
-        activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        Md.fill(activity);
     }
     /** Raises the app's keyboard while this field is being typed in. */
     private void uses(EditText field,String enterName,Runnable enter) {

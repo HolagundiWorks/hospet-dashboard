@@ -16,7 +16,6 @@ import java.util.function.Consumer;
  * is only on while the panel is open.
  */
 final class Voice implements VoiceEngine.Listener {
-    private static final String EXAMPLES="Open Plan  ·  Add task call the plumber  ·  New note  ·  Start focus  ·  Play jazz";
     private final Activity activity;
     private final VoiceService.Client engine;
     private final Consumer<VoiceCommand> perform;
@@ -48,7 +47,7 @@ final class Voice implements VoiceEngine.Listener {
     void close() { engine.close(); }
 
     /** The ARLU button. */
-    void command() { withMicrophone(()->{ dictated=null; open("Listening",EXAMPLES,false); engine.listen(VoiceEngine.Mode.COMMAND); }); }
+    void command() { withMicrophone(()->{ dictated=null; open("Listening",App.EXAMPLES,false); engine.listen(VoiceEngine.Mode.COMMAND); }); }
 
     /** Any number of sentences, handed over when the user taps Done. */
     void dictate(Consumer<String> into) {
@@ -72,7 +71,7 @@ final class Voice implements VoiceEngine.Listener {
     void permitted(boolean yes) {
         Runnable task=waiting; waiting=null;
         if(yes && task!=null) task.run();
-        else if(!yes) Md.toast(activity.findViewById(android.R.id.content),"ARLU cannot hear you without the microphone. Allow it in the phone's settings.");
+        else if(!yes) Md.toast(activity.findViewById(android.R.id.content),App.NAME+" cannot hear you without the microphone. Allow it in the phone's settings.");
     }
 
     private void open(String title,String below,boolean dictation) {
@@ -116,7 +115,7 @@ final class Voice implements VoiceEngine.Listener {
         if(said.isEmpty()) { nothing(); return; }
         LinearLayout body=new LinearLayout(activity); body.setOrientation(LinearLayout.VERTICAL);
         body.addView(Popup.text(activity,"“"+VoiceCommand.sentence(said)+"”",Type.HEADLINE,Md.ON_SURFACE));
-        TextView help=Popup.text(activity,"That is not a command ARLU knows. Try:  "+EXAMPLES,Type.BODY,Md.ON_SURFACE_VARIANT);
+        TextView help=Popup.text(activity,"That is not a command "+App.NAME+" knows. Try:  "+App.EXAMPLES,Type.BODY,Md.ON_SURFACE_VARIANT);
         help.setPadding(0,dp(12),0,0); body.addView(help);
         show("Heard",body,Popup.close("Close"),
             Popup.run("Save as note",Popup.TONAL,()->perform.accept(VoiceCommand.parse("new note "+said))),

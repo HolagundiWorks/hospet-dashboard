@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App icon: the A of the ARTO logo with its corner mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#F4F4F4"
+        android:pathData="M35.3,69.3L51.4,39.8L52.7,39.8L69.1,69.3L63.2,69.3L52.1,49.2L41,69.3Z" />
+    <path android:fillColor="#3DDBD9"
+        android:pathData="M59.2,32.6H74.3V47.6H70.4V36.5H59.2Z" />
+</vector>

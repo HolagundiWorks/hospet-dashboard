@@ -45,11 +45,12 @@ final class PersonalDashboardView extends LinearLayout {
         super(activity);
         this.activity=activity; data=new PersonalData(activity);
         regular=face(400); medium=face(500); semibold=face(600);
-        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(8),dp(4),dp(4),dp(8));
+        setOrientation(VERTICAL); setBackgroundColor(BLACK); setPadding(dp(8),dp(4),dp(Md.upright(activity)?8:4),dp(8));
 
         agendaCountdown=label("",Type.HEADLINE,CYAN,semibold);
         wellnessNext=label("",Type.CAPTION,MUTED,regular);
-        LinearLayout columns=row();
+        // Beside each other, or on an upright screen one over the other.
+        LinearLayout columns=Md.upright(activity)?column():row();
         if(page==Page.PLAN) {
             tasksBody=section(columns,"Tasks","+",()->editTask(null));
             followBody=section(columns,"Follow-up","+",()->editFollowUp(null));
@@ -166,13 +167,15 @@ final class PersonalDashboardView extends LinearLayout {
         LinearLayout body=column();
         ScrollView scroll=new ScrollView(activity); scroll.setVerticalScrollBarEnabled(false); scroll.addView(body);
         panel.addView(scroll,new LayoutParams(-1,0,1));
-        parent.addView(panel,spaced(0,-1,1));
+        parent.addView(panel,Md.upright(activity)?spaced(-1,0,1):spaced(0,-1,1));
         return body;
     }
     private void lineText(LinearLayout parent,String value,float size,int color) {
         TextView text=label(value,size,color,regular); text.setPadding(0,dp(4),0,dp(4));
         parent.addView(text,new LayoutParams(-1,-2));
     }
+    /** Shows what is stored now, after a change from the PC. */
+    void reload() { refresh(); }
     private void refresh() {
         renderedDay=LocalDate.now(PersonalData.HOSPET);
         if(agendaBody!=null) { renderAgenda(); renderTasks(); renderFollowUps(); }

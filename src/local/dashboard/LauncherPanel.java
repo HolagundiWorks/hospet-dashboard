@@ -1,9 +1,7 @@
 package local.dashboard;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.navigation.NavigationBarView;
-import com.google.android.material.navigationrail.NavigationRailView;
-import com.google.android.material.shape.ShapeAppearanceModel;
 import com.google.android.material.textview.MaterialTextView;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
@@ -41,18 +39,19 @@ final class LauncherPanel extends FrameLayout {
     private final TitleBar bar;
     private final View dashboard;
     private final View[] pages;
-    private final NavigationRailView navigation;
+    /** One for each screen, in their order. Material's own rail takes no more than seven, and gives them more height than there is. */
+    private final MaterialButton[] tabs;
     private final Typeface font;
     private final ColorMatrixColorFilter monochrome;
     private final List<ResolveInfo> apps = new ArrayList<>();
     private LinearLayout appGrid;
 
-    LauncherPanel(Activity activity, View dashboard, PersonalDashboardView plan, PersonalDashboardView health, NotesView notes, Runnable dashboardSettings, Runnable talk) {
+    LauncherPanel(Activity activity, View dashboard, PersonalDashboardView plan, PersonalDashboardView health, NotesView notes, SiteView site, Runnable dashboardSettings, Runnable talk) {
         super(activity);
         this.activity = activity;
         this.dashboard=dashboard;
         packages = activity.getPackageManager();
-        pages=new View[]{dashboard,plan,health,notes,appsScreen()};
+        pages=new View[]{dashboard,plan,health,notes,site,appsScreen()};
         font = Md.font(500);
         ColorMatrix matrix = new ColorMatrix();
         matrix.setSaturation(0);
@@ -89,25 +88,20 @@ final class LauncherPanel extends FrameLayout {
         railArea.addView(sectionDivider, sectionParams);
         rail = column();
         rail.setPadding(0, dp(3), 0, dp(3));
-        String[] icons={"carbon_home","plan_checklist","carbon_health","carbon_calculator","ic_note","carbon_application","carbon_settings__adjust"};
-        String[] names={"Home","Plan","Health","Archi Calc","Notes","All apps","Dashboard settings"};
-        int[] items={0,PLAN,HEALTH,CALCULATOR,NOTES,APPS,SETTINGS};
-        navigation=new NavigationRailView(activity);
-        navigation.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_UNLABELED);
-        navigation.setItemMinimumHeight(dp(46));
-        navigation.setBackgroundColor(0);
-        // The indicator is a square with the app's corner, not the library's pill.
-        navigation.setItemActiveIndicatorShapeAppearance(ShapeAppearanceModel.builder().setAllCornerSizes(dp(Md.CORNER)).build());
-        navigation.setItemActiveIndicatorWidth(dp(44)); navigation.setItemActiveIndicatorHeight(dp(38));
-        for(int i=0;i<names.length;i++) navigation.getMenu().add(0,items[i],i,names[i])
-            .setIcon(getResources().getIdentifier(icons[i],"drawable",activity.getPackageName()));
-        navigation.setOnItemSelectedListener(item->{
-            // These open over the current screen, so they never become the chosen one.
-            if(item.getItemId()==SETTINGS) { dashboardSettings.run(); return false; }
-            if(item.getItemId()==CALCULATOR) { openCalculator(); return false; }
-            show(item.getItemId(),false); return true;
-        });
-        rail.addView(navigation,new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,dp(46*names.length+12)));
+        tabs=new MaterialButton[pages.length];
+        String[] icons={"carbon_home","plan_checklist","carbon_health","carbon_calculator","ic_note","ic_ruler","carbon_application","carbon_settings__adjust"};
+        String[] names={"Home","Plan","Health","Archi Calc","Notes","Site measurements","All apps","Dashboard settings"};
+        int[] items={0,PLAN,HEALTH,CALCULATOR,NOTES,SITE,APPS,SETTINGS};
+        for(int i=0;i<items.length;i++) {
+            int item=items[i]; MaterialButton button=Md.button(activity,0,Md.ON_SURFACE_VARIANT);
+            button.setIcon(activity.getDrawable(getResources().getIdentifier(icons[i],"drawable",activity.getPackageName()))); button.setIconSize(dp(24)); button.setIconPadding(0); button.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+            button.setIconTint(android.content.res.ColorStateList.valueOf(Md.ON_SURFACE_VARIANT)); button.setContentDescription(names[i]);
+            // The calculator and the settings open over the current screen, so they never become the chosen one.
+            button.setOnClickListener(v->{ if(item==SETTINGS) dashboardSettings.run(); else if(item==CALCULATOR) openCalculator(); else show(item); });
+            if(item<pages.length) tabs[item]=button;
+            LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,dp(36)); size.setMargins(dp(4),dp(2),dp(4),dp(2)); rail.addView(button,size);
+        }
+        mark(0);
         View divider = new View(activity);
         divider.setBackgroundColor(BORDER);
         LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(1));
@@ -139,11 +133,14 @@ final class LauncherPanel extends FrameLayout {
         refreshApps();
     }
 
-    private static final String[] NAMES={"HOME","PLAN","HEALTH","NOTES","APPS"};
+    private static final String[] NAMES={"HOME","PLAN","HEALTH","NOTES","SITE","APPS"};
 
-    void show(int index) { navigation.setSelectedItemId(index); }
+    private void mark(int index) {
+        for(int i=0;i<tabs.length;i++) { tabs[i].setBackgroundTintList(android.content.res.ColorStateList.valueOf(i==index?Md.SECONDARY_CONTAINER:0)); tabs[i].setIconTint(android.content.res.ColorStateList.valueOf(i==index?Md.ON_SURFACE:Md.ON_SURFACE_VARIANT)); tabs[i].setSelected(i==index); }
+    }
 
-    private void show(int index,boolean unused) {
+    void show(int index) {
+        mark(index);
         for(int i=0;i<pages.length;i++) {
             pages[i].setVisibility(i==index?View.VISIBLE:View.GONE);
         }
@@ -200,6 +197,7 @@ final class LauncherPanel extends FrameLayout {
         String resourceName = null;
         if ("com.android.settings".equals(app.activityInfo.packageName)) resourceName = "carbon_settings";
         if (ArchiCalcApp.PACKAGE.equals(app.activityInfo.packageName)) resourceName = "carbon_calculator";
+        if (CobitApp.PACKAGE.equals(app.activityInfo.packageName)) resourceName = "ic_receipt";
         int resource = resourceName == null ? 0 : getResources().getIdentifier(resourceName, "drawable", activity.getPackageName());
         if (resource != 0) {
             image.setImageDrawable(activity.getDrawable(resource));
@@ -226,8 +224,8 @@ final class LauncherPanel extends FrameLayout {
     }
 
     /** The screens, then what the rail opens over them. */
-    static final int PLAN = 1, HEALTH = 2, NOTES = 3, APPS = 4;
-    private static final int CALCULATOR = 5, SETTINGS = 6, COLUMNS = 6;
+    static final int PLAN = 1, HEALTH = 2, NOTES = 3, SITE = 4, APPS = 5;
+    private static final int CALCULATOR = 6, SETTINGS = 7, COLUMNS = 6;
 
     private View appsScreen() {
         LinearLayout screen = column();
@@ -278,6 +276,8 @@ final class LauncherPanel extends FrameLayout {
         Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             .setComponent(new ComponentName(app.activityInfo.packageName, app.activityInfo.name))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        // ARLU's own apps follow its night dimming.
+        if (CobitApp.PACKAGE.equals(app.activityInfo.packageName)) intent.putExtra("brightness", activity.getWindow().getAttributes().screenBrightness);
         try { activity.startActivity(intent); }
         catch (ActivityNotFoundException | SecurityException unavailable) {
             Md.toast(this, "App unavailable");

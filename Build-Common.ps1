@@ -65,6 +65,8 @@ foreach ($library in Get-ChildItem -LiteralPath (Join-Path $tools 'libs') -File 
     foreach ($abi in 'arm64-v8a', 'armeabi-v7a') {
         Get-ChildItem -Path (Join-Path $unpacked "jni\$abi\*.so") -ErrorAction SilentlyContinue | ForEach-Object {
             $target = Join-Path $native "lib\$abi"
+            # Not again, so that two apps can be built at the same time.
+            if (Test-Path -LiteralPath (Join-Path $target $_.Name)) { return }
             New-Item -ItemType Directory -Force $target | Out-Null
             Copy-Item -LiteralPath $_.FullName -Destination $target
         }
@@ -124,4 +126,25 @@ function Build-App($Name, $Work, $Manifest, [string[]]$Resources, $Assets, [stri
     Invoke-BuildTool (Join-Path $buildTools 'apksigner.bat') @('sign','--ks',$key,'--ks-key-alias','dashboard','--ks-pass','pass:android','--key-pass','pass:android','--out',$apk,$aligned)
     Invoke-BuildTool (Join-Path $buildTools 'apksigner.bat') @('verify','--verbose',$apk)
     Get-Item -LiteralPath $apk | Select-Object FullName,Length
+}
+
+<#
+Builds one of ARLU's separate apps, which lives in apps\<Folder>. It takes its look and its rules from ARLU's src and
+res, and what the apps have in common from apps\shared; of ARLU's drawings only those named in Drawables go along.
+#>
+function Build-SuiteApp($Name, $Folder, [string[]]$Drawables, [string[]]$Assets) {
+    $app = Join-Path $project "apps\$Folder"
+    $shared = Join-Path $out "$Folder\shared"
+    if (Test-Path -LiteralPath $shared) { Remove-Item -LiteralPath $shared -Recurse -Force }
+    New-Item -ItemType Directory -Force "$shared\res\values", "$shared\res\drawable", "$shared\assets" | Out-Null
+    Copy-Item -Path (Join-Path $project 'res\values\*.xml') -Destination "$shared\res\values"
+    foreach ($drawable in @('carbon_home', 'ic_launcher_background') + $Drawables) {
+        Copy-Item -LiteralPath (Join-Path $project "res\drawable\$drawable.xml") -Destination "$shared\res\drawable"
+    }
+    Copy-Item -Path (Join-Path $project 'assets\GoogleSansFlex*'), (Join-Path $project 'assets\MaterialSymbols-LICENSE.md') -Destination "$shared\assets"
+    foreach ($asset in $Assets) { Copy-Item -Path (Join-Path $project "assets\$asset") -Destination "$shared\assets" }
+    # Added by jar, as aapt2 writes the folders inside an assets folder with backslashes on Windows.
+    $contents = @(if (Test-Path -LiteralPath (Join-Path $app 'assets')) { , @($app, 'assets') })
+    Build-App -Name $Name -Work $Folder -Manifest (Join-Path $app 'AndroidManifest.xml') -Resources "$shared\res", (Join-Path $app 'res') `
+        -Assets "$shared\assets" -Sources (Join-Path $app 'src'), (Join-Path $project 'apps\shared\src') -Skip '\\(jna|vosk)-' -Contents $contents
 }

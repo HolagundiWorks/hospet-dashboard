@@ -1,0 +1,96 @@
+# City, state, latitude, longitude: from GeoNames (CC BY 4.0) by Open-Meteo's place search
+Agartala|Tripura|23.8361|91.2794
+Agra|Uttar Pradesh|27.1833|78.0167
+Ahmedabad|Gujarat|23.0258|72.5873
+Aizawl|Mizoram|23.7289|92.7179
+Amaravati|Andhra Pradesh|16.5140|80.5160
+Amritsar|Punjab|31.6223|74.8753
+Ballari|Karnataka|15.1420|76.9240
+Belagavi|Karnataka|15.8521|74.5045
+Bengaluru|Karnataka|12.9719|77.5937
+Bhopal|Madhya Pradesh|23.2547|77.4029
+Bhubaneswar|Odisha|20.2724|85.8338
+Bidar|Karnataka|17.9080|77.5152
+Bilaspur|Chhattisgarh|22.0800|82.1554
+Chandigarh|Chandigarh|30.7363|76.7884
+Chennai|Tamil Nadu|13.0878|80.2785
+Chhatrapati Sambhajinagar|Maharashtra|19.8776|75.3423
+Chitradurga|Karnataka|14.2226|76.4004
+Coimbatore|Tamil Nadu|11.0055|76.9661
+Davangere|Karnataka|14.4669|75.9269
+Dehradun|Uttarakhand|30.3244|78.0339
+Delhi|Delhi|28.6519|77.2315
+Dharwad|Karnataka|15.4601|75.0078
+Dibrugarh|Assam|27.4799|94.9084
+Faridabad|Haryana|28.4112|77.3132
+Gangtok|Sikkim|27.3257|88.6122
+Guntur|Andhra Pradesh|16.2997|80.4573
+Gurugram|Haryana|28.4601|77.0263
+Guwahati|Assam|26.1844|91.7458
+Gwalior|Madhya Pradesh|26.2298|78.1734
+Hassan|Karnataka|13.0071|76.0962
+Hospet|Karnataka|15.26954|76.38710
+Hubballi|Karnataka|15.3478|75.1338
+Hyderabad|Telangana|17.3840|78.4564
+Imphal|Manipur|24.8081|93.9442
+Indore|Madhya Pradesh|22.7179|75.8333
+Itanagar|Arunachal Pradesh|27.0869|93.6099
+Jabalpur|Madhya Pradesh|23.1670|79.9501
+Jaipur|Rajasthan|26.9196|75.7878
+Jammu|Jammu and Kashmir|32.7353|74.8617
+Jamshedpur|Jharkhand|22.8028|86.1855
+Jodhpur|Rajasthan|26.2684|73.0059
+Kalaburagi|Karnataka|17.3358|76.8376
+Kanpur|Uttar Pradesh|26.4652|80.3498
+Kochi|Kerala|9.9399|76.2602
+Kohima|Nagaland|25.6747|94.1110
+Kolhapur|Maharashtra|16.6956|74.2317
+Kolkata|West Bengal|22.5626|88.3630
+Koppal|Karnataka|15.3452|76.1548
+Kozhikode|Kerala|11.2480|75.7804
+Kurnool|Andhra Pradesh|15.8289|78.0360
+Leh|Ladakh|34.1650|77.5840
+Lucknow|Uttar Pradesh|26.8393|80.9231
+Ludhiana|Punjab|30.9120|75.8538
+Madurai|Tamil Nadu|9.9190|78.1195
+Mangaluru|Karnataka|12.9172|74.8560
+Mapusa|Goa|15.5915|73.8090
+Margao|Goa|15.2750|73.9579
+Meerut|Uttar Pradesh|28.9800|77.7064
+Mumbai|Maharashtra|19.0728|72.8826
+Mysuru|Karnataka|12.2979|76.6393
+Nagpur|Maharashtra|21.1463|79.0849
+Nashik|Maharashtra|19.9973|73.7910
+Noida|Uttar Pradesh|28.5800|77.3300
+Panaji|Goa|15.4957|73.8262
+Patna|Bihar|25.5941|85.1356
+Prayagraj|Uttar Pradesh|25.4448|81.8432
+Puducherry|Puducherry|11.9338|79.8298
+Pune|Maharashtra|18.5196|73.8554
+Raichur|Karnataka|16.2055|77.3557
+Raipur|Chhattisgarh|21.2333|81.6333
+Rajkot|Gujarat|22.2916|70.7932
+Ranchi|Jharkhand|23.3432|85.3094
+Rourkela|Odisha|22.2250|84.8641
+Salem|Tamil Nadu|11.6538|78.1554
+Shillong|Meghalaya|25.5689|91.8831
+Shimla|Himachal Pradesh|31.1044|77.1666
+Shivamogga|Karnataka|13.9316|75.5679
+Silchar|Assam|24.8273|92.7979
+Siliguri|West Bengal|26.7100|88.4285
+Srinagar|Jammu and Kashmir|34.0857|74.8055
+Surat|Gujarat|21.1959|72.8302
+Thane|Maharashtra|19.1970|72.9635
+Thanjavur|Tamil Nadu|10.7852|79.1391
+Thiruvananthapuram|Kerala|8.4855|76.9492
+Tiruchirappalli|Tamil Nadu|10.8155|78.6965
+Tirupati|Andhra Pradesh|13.6355|79.4199
+Udaipur|Rajasthan|24.5858|73.7135
+Udupi|Karnataka|13.3347|74.7462
+Ujjain|Madhya Pradesh|23.1824|75.7764
+Vadodara|Gujarat|22.2994|73.2081
+Varanasi|Uttar Pradesh|25.3167|83.0104
+Vijayapura|Karnataka|16.8244|75.7154
+Vijayawada|Andhra Pradesh|16.5074|80.6466
+Visakhapatnam|Andhra Pradesh|17.6801|83.2016
+Warangal|Telangana|18.0000|79.5833

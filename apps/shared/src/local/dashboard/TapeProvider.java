@@ -15,7 +15,7 @@ import android.os.Process;
 public final class TapeProvider extends ContentProvider {
     static final int LINES=12;
 
-    static SharedPreferences store(Context context) { return context.getSharedPreferences("calculator",Context.MODE_PRIVATE); }
+    static SharedPreferences store(Context context) { return Vault.open(context,"calculator"); }
 
     /** The most recent lines of `older` followed by `newer`. */
     static String join(String older,String newer) {

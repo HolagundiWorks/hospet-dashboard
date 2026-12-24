@@ -49,7 +49,7 @@ final class ArchiCalcApp {
         } catch(IOException error) { android.util.Log.w("ARLU","Could not pass on the tape",error); return false; }
     }
 
-    private static SharedPreferences own(Context context) { return context.getSharedPreferences("calculator",Context.MODE_PRIVATE); }
+    private static SharedPreferences own(Context context) { return Vault.open(context,"calculator"); }
 
     private static Bundle call(Context context,String method,String tape) throws IOException {
         try {
