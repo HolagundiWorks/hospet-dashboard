@@ -30,6 +30,9 @@ final class Md {
     // Carbon's support colours, for alerts and status.
     static final int SUCCESS=0xff42be65, WARNING=0xfff1c21b, CAUTION=0xffff832b;
 
+    /** The fill of a filled button and the text on it. An app with a brand of its own may set others before it draws. */
+    static int action=PRIMARY, onAction=ON_PRIMARY;
+
     /** The one corner radius, in dp, for every component. */
     static final int CORNER=4;
 
@@ -43,6 +46,14 @@ final class Md {
 
     /** Call before any screen is built; the font is read from the app's assets. */
     static void init(Context context) { assets=context.getApplicationContext().getAssets(); }
+
+    /** Held upright, where rows of many columns do not fit. */
+    static boolean upright(Context context) { return context.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT; }
+
+    /** Hides the phone's own bars again, which come back with every dialog, if the app fills the screen. */
+    static void fill(android.app.Activity activity) {
+        if(App.FULLSCREEN) activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
 
     /** Google Sans Flex at this weight. */
     static Typeface font(int weight) {
@@ -115,12 +126,13 @@ final class Md {
         TextView text=bar.getView().findViewById(com.google.android.material.R.id.snackbar_text);
         text.setTypeface(font(500)); text.setTextSize(Type.BODY);
         // As wide as its words and at the left, where it covers no keys, instead of a bar across the landscape screen.
+        boolean upright=upright(view.getContext());
         android.view.ViewGroup.LayoutParams size=bar.getView().getLayoutParams();
-        size.width=-2;
+        size.width=upright?-1:-2;
         if(size instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams place=(FrameLayout.LayoutParams)size;
             int edge=Math.round((MARGIN+GAP)*view.getResources().getDisplayMetrics().density);
-            place.gravity=Gravity.BOTTOM|Gravity.LEFT; place.setMargins(edge,0,edge,edge);
+            place.gravity=Gravity.BOTTOM|Gravity.LEFT; if(upright) place.setMargins(edge/2,0,edge/2,edge/2+Math.round(64*view.getResources().getDisplayMetrics().density)); else place.setMargins(edge,0,edge,edge);
         }
         bar.getView().setLayoutParams(size);
         bar.show();

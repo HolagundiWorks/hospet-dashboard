@@ -17,7 +17,7 @@ final class PersonalData {
     private final SharedPreferences data;
 
     PersonalData(Context context) {
-        data=context.getSharedPreferences("personal-dashboard",Context.MODE_PRIVATE);
+        data=Vault.open(context,"personal-dashboard");
     }
 
     static final class Entry {

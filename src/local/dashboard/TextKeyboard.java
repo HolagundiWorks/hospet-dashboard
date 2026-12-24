@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 final class TextKeyboard extends LinearLayout {
     private static final int WHITE=Md.ON_SURFACE, DIGIT=Md.CONTAINER_HIGH, FUNCTION=Md.SECONDARY_CONTAINER, ENTER=Md.PRIMARY_CONTAINER;
     /** How tall the keys stand, in dp, everywhere the keyboard appears. */
-    static final int HEIGHT=144;
+    static final int HEIGHT=App.FULLSCREEN?144:212;
     private static final String[][] LETTERS={{"q","w","e","r","t","y","u","i","o","p"},{"a","s","d","f","g","h","j","k","l"},
         {"⇧","z","x","c","v","b","n","m","⌫"}};
     private static final String[][] SYMBOLS={{"1","2","3","4","5","6","7","8","9","0"},{"-","/","(",")","&","@","'","\"",":"},

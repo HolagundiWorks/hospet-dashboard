@@ -36,7 +36,7 @@ final class NoteStore {
 
     private final SharedPreferences data;
 
-    NoteStore(Context context) { data=context.getSharedPreferences("notes",Context.MODE_PRIVATE); }
+    NoteStore(Context context) { data=Vault.open(context,"notes"); }
 
     /** A new note, not stored until saved. It starts in the unit last chosen. */
     Note create(Kind kind) {
@@ -64,6 +64,9 @@ final class NoteStore {
         catch(JSONException | IllegalArgumentException | ArithmeticException error) { Log.w("NoteStore","Could not read a note",error); }
         return notes;
     }
+
+    /** The note as it is stored now, or null. */
+    Note find(String id) { for(Note note:all()) if(note.id.equals(id)) return note; return null; }
 
     private static Note read(JSONObject item) throws JSONException {
         Note note=new Note(item.getString("id"),Kind.valueOf(item.getString("kind")),item.getLong("created"));

@@ -27,7 +27,7 @@ public final class VoiceCommandTest {
         is("add a glass of water",VoiceCommand.Act.WATER,""); is("play some jazz",VoiceCommand.Act.MUSIC_JAZZ,"");
         is("stop the music",VoiceCommand.Act.MUSIC_STOP,""); is("calm down",VoiceCommand.Act.BREATHE_CALM,"");
         is("cancel",VoiceCommand.Act.CANCEL,"");
-        none(""); none("task"); none("note"); none("meeting with ravi"); none("the weather is nice"); none("open the door"); none("are lou");
+        none(""); none("task"); none("note"); none("meeting with ravi"); none("the weather is nice"); none("open the door"); none("open setbacks"); none("are lou");
         // A phrase that the strict recogniser can return must be a command.
         for(String phrase:VoiceCommand.phrases()) if(VoiceCommand.parse(phrase)==null) throw new AssertionError("Not a command: "+phrase);
         for(String opening:VoiceCommand.openings()) {

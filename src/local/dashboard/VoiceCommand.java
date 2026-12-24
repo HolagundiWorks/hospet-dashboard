@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 /** What was said, turned into something ARLU can do. A new tool joins by adding its phrases here. */
 final class VoiceCommand {
     enum Act {
-        HOME, PLAN, HEALTH, CALCULATOR, NOTES, APPS, SETTINGS, FSI,
+        HOME, PLAN, HEALTH, CALCULATOR, NOTES, SITE, APPS, SETTINGS,
         NOTE, MEASURE, SELECTION, TASK, FOLLOW_UP, VISIT,
         FOCUS_START, FOCUS_PAUSE, WATER, BREATHE, BREATHE_FOCUS, BREATHE_CALM,
         MUSIC, MUSIC_JAZZ, MUSIC_MEDITATE, MUSIC_STOP, CANCEL;
@@ -44,9 +44,9 @@ final class VoiceCommand {
         phrases(Act.HEALTH,OPEN,"health");
         phrases(Act.CALCULATOR,OPEN,"calculator");
         phrases(Act.NOTES,OPEN,"notes","note");
+        phrases(Act.SITE,OPEN,"site","site measurements","rate list","rate lists");
         phrases(Act.APPS,OPEN,"apps","all apps");
         phrases(Act.SETTINGS,OPEN,"settings");
-        phrases(Act.FSI,OPEN,"site rules","setbacks","setback","building rules");
         phrases(Act.MEASURE,NEW,"site measurement","measurement","measurements");
         phrases(Act.SELECTION,NEW,"selection list","selection");
         phrases(Act.FOCUS_START,START,"focus","timer","focus timer","daily focus","break");
@@ -72,7 +72,7 @@ final class VoiceCommand {
         "(?:(add|new|create|make|take|write|schedule)(?: down)?(?: new)? )?(task|to do|follow up|followup|site visit|site meeting|visit|meeting|note)(?: (.+))?");
     private static final Pattern LINK=Pattern.compile("^(?:to|that|saying|called) (?=.)");
     // Some will say its name first. The model has no such word and spells it with others.
-    private static final Pattern NAME=Pattern.compile("^(?:(?:hey |hay )?(?:ar|are|our|or|r) (?:lu|lou|loo|lew|hello)|(?:lu|lou|loo|lew)|harlow) (?=.)");
+    private static final Pattern NAME=Pattern.compile("^(?:(?:hey |hay )?(?:ar|are|our|or|r) (?:lu|lou|loo|lew|hello|to|two|too)|(?:lu|lou|loo|lew)|harlow) (?=.)");
 
     /** Every fixed phrase. */
     static List<String> phrases() { return new ArrayList<>(FIXED.keySet()); }

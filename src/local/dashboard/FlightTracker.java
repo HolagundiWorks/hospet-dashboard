@@ -22,7 +22,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 final class FlightTracker {
-    private static final String ENDPOINT = "https://api.adsb.lol/v2/point/15.26954/76.38710/36";
     private static final long IDLE_MS = 240_000, ACTIVE_MS = 30_000, DAY_MS = 86_400_000;
     private static final int DAILY_REQUEST_LIMIT = 460;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -47,6 +46,9 @@ final class FlightTracker {
         power=(PowerManager)context.getSystemService(Context.POWER_SERVICE);
         this.changed=changed;
     }
+
+    /** After the place was changed: what was seen over the old one does not count here. */
+    void moved() { tracks=Collections.emptyList(); status="Waiting for live positions"; preferences.edit().remove("next").apply(); if(running) schedule(0); }
 
     List<Track> tracks() { return tracks; }
     String status() { return status; }
@@ -81,9 +83,9 @@ final class FlightTracker {
             String resultStatus="Aircraft feed unavailable";
             HttpURLConnection connection=null;
             try {
-                connection=(HttpURLConnection)new URL(ENDPOINT).openConnection();
+                connection=(HttpURLConnection)new URL(String.format(java.util.Locale.US,"https://api.adsb.lol/v2/point/%.5f/%.5f/36",Place.latitude,Place.longitude)).openConnection();
                 connection.setConnectTimeout(8000); connection.setReadTimeout(8000);
-                connection.setRequestProperty("User-Agent","ARLU/3.0");
+                connection.setRequestProperty("User-Agent",App.NAME+"/1.0");
                 int response=connection.getResponseCode();
                 if(response==200) {
                     try(InputStream input=connection.getInputStream(); ByteArrayOutputStream buffer=new ByteArrayOutputStream()) {

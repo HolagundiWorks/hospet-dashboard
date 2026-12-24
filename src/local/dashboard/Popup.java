@@ -111,8 +111,8 @@ final class Popup {
     }
 
     static void paint(MaterialButton button,int style) {
-        button.setTextColor(style==FILLED?Md.ON_PRIMARY:style==TONAL?Md.ON_SECONDARY_CONTAINER:style==DANGER?Md.ERROR:Md.ON_SURFACE);
-        button.setBackgroundTintList(ColorStateList.valueOf(style==FILLED?Md.PRIMARY:style==TONAL?Md.SECONDARY_CONTAINER:0));
+        button.setTextColor(style==FILLED?Md.onAction:style==TONAL?Md.ON_SECONDARY_CONTAINER:style==DANGER?Md.ERROR:Md.ON_SURFACE);
+        button.setBackgroundTintList(ColorStateList.valueOf(style==FILLED?Md.action:style==TONAL?Md.SECONDARY_CONTAINER:0));
     }
 
     private static Dialog window(Activity activity,int background) {

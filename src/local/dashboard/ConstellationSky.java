@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Faint constellation stick figures, positioned for the current Hospet sky. */
+/** Faint constellation stick figures, positioned for the sky over the chosen place. */
 final class ConstellationSky {
     private static final int STAR_COLOR = 0xfff4f4f4;
     private static final int SKY_OPACITY = 26; // 10% of the 8-bit alpha range.
@@ -31,6 +31,7 @@ final class ConstellationSky {
     private boolean[] visible;
     private long frameMinute=Long.MIN_VALUE;
     private boolean dark;
+    private String frameOf="";
 
     ConstellationSky(Context context) {
         try (InputStream input=context.getAssets().open("constellations.lines.json");
@@ -93,7 +94,8 @@ final class ConstellationSky {
     }
 
     boolean draw(Canvas canvas, Instant instant, float width, float height,boolean highlighted) {
-        if(frameMinute!=instant.getEpochSecond()/60) project(instant,width,height);
+        String of=width+"/"+height+"/"+Place.latitude+"/"+Place.longitude;
+        if(frameMinute!=instant.getEpochSecond()/60 || !frameOf.equals(of)) { frameOf=of; project(instant,width,height); }
         if(!dark) return false;
         // Apply opacity once to the entire background so intersecting lines and stars stay faint.
         canvas.saveLayerAlpha(0,0,width,height,highlighted?160:SKY_OPACITY);

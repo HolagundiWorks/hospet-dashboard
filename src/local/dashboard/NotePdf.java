@@ -53,7 +53,7 @@ final class NotePdf {
             ContentValues values=new ContentValues();
             values.put(MediaStore.MediaColumns.DISPLAY_NAME,fileName(note));
             values.put(MediaStore.MediaColumns.MIME_TYPE,"application/pdf");
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH,"Download/ARLU");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH,"Download/"+App.NAME);
             Uri uri=files.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
             if(uri==null) throw new IOException("Downloads refused the file");
             try(OutputStream out=files.openOutputStream(uri)) {
@@ -64,6 +64,12 @@ final class NotePdf {
             }
             return uri;
         } finally { pdf.document.close(); }
+    }
+
+    /** The same PDF, for the PC. */
+    static void write(NoteStore.Note note,OutputStream out) throws IOException {
+        NotePdf pdf=new NotePdf(note.kind!=NoteStore.Kind.BLANK);
+        try { pdf.write(note); pdf.document.writeTo(out); } finally { pdf.document.close(); }
     }
 
     private void write(NoteStore.Note note) {
@@ -149,7 +155,7 @@ final class NotePdf {
         canvas=page.getCanvas();
         y=MARGIN;
         TextPaint small=paint(8,false);
-        canvas.drawText("ARLU · The Architect's Launcher",MARGIN,height-MARGIN/2f,small);
+        canvas.drawText(App.NAME+" · "+App.MOTTO,MARGIN,height-MARGIN/2f,small);
         canvas.drawText("Page "+number,width-MARGIN-small.measureText("Page "+number),height-MARGIN/2f,small);
     }
 

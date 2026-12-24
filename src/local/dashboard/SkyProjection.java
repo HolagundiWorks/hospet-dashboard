@@ -4,8 +4,6 @@ import java.time.Instant;
 
 /** Converts equatorial sky coordinates into the local north/east/up frame. */
 final class SkyProjection {
-    static final double LATITUDE = 15.26954, LONGITUDE = 76.38710;
-    private static final double LAT = Math.toRadians(LATITUDE);
 
     static final class Horizontal {
         final double east, north, up;
@@ -22,7 +20,7 @@ final class SkyProjection {
             days=instant.toEpochMilli()/86_400_000.0+2440587.5-2451545.0;
             double centuries=days/36525.0;
             sidereal=Math.toRadians(normalize(280.46061837+360.98564736629*days
-                +0.000387933*centuries*centuries-centuries*centuries*centuries/38710000+LONGITUDE));
+                +0.000387933*centuries*centuries-centuries*centuries*centuries/38710000+Place.longitude));
             zeta=arcseconds(2306.2181*centuries+0.30188*centuries*centuries+0.017998*centuries*centuries*centuries);
             z=arcseconds(2306.2181*centuries+1.09468*centuries*centuries+0.018203*centuries*centuries*centuries);
             theta=arcseconds(2004.3109*centuries-0.42665*centuries*centuries-0.041833*centuries*centuries*centuries);
@@ -53,10 +51,11 @@ final class SkyProjection {
     }
 
     private static Horizontal horizontal(double ra, double dec, double sidereal) {
+        double lat = Math.toRadians(Place.latitude);
         double hour=sidereal-ra;
         double east=-Math.cos(dec)*Math.sin(hour);
-        double north=Math.sin(dec)*Math.cos(LAT)-Math.cos(dec)*Math.cos(hour)*Math.sin(LAT);
-        double up=Math.sin(dec)*Math.sin(LAT)+Math.cos(dec)*Math.cos(hour)*Math.cos(LAT);
+        double north=Math.sin(dec)*Math.cos(lat)-Math.cos(dec)*Math.cos(hour)*Math.sin(lat);
+        double up=Math.sin(dec)*Math.sin(lat)+Math.cos(dec)*Math.cos(hour)*Math.cos(lat);
         return new Horizontal(east,north,up);
     }
 
