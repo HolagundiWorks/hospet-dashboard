@@ -174,8 +174,8 @@ Section
   Call CloseApp
   SetOutPath "$INSTDIR"
   File "${FILES}\${APP}.exe"
-  File "${FILES}\GoogleSansFlex.ttf"
-  File "..\assets\GoogleSansFlex-LICENSE.txt"
+  File "${FILES}\IBMPlexSans.ttf"
+  File "..\assets\IBMPlexSans-LICENSE.txt"
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${APP}.exe" "" "" "" "" "" "Receives files from ARLU on your phone"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "${APP}"
@@ -194,6 +194,8 @@ SectionEnd
 Section "Uninstall"
   Call un.CloseApp
   Delete "$INSTDIR\${APP}.exe"
+  Delete "$INSTDIR\IBMPlexSans.ttf"
+  Delete "$INSTDIR\IBMPlexSans-LICENSE.txt"
   Delete "$INSTDIR\GoogleSansFlex.ttf"
   Delete "$INSTDIR\GoogleSansFlex-LICENSE.txt"
   Delete "$INSTDIR\Uninstall.exe"

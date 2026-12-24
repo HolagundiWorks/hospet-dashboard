@@ -17,9 +17,9 @@ import java.util.List;
 
 /** An isometric massing study with a solar trajectory and direction-dependent shadows. */
 final class SunPathDiagram {
-    private static final int GROUND=0xfff4f4f4, OUTLINE=0xff8d8d8d, GRID=0xffc6c6c6;
-    private static final int ROOF=0xffffffff, EAST_WALL=0xffc6c6c6, NORTH_WALL=0xffe0e0e0;
-    private static final int SUN=0xfff1c21b;
+    private static final int GROUND=Tokens.GRAY_10, OUTLINE=Tokens.GRAY_50, GRID=Tokens.GRAY_30;
+    private static final int ROOF=Tokens.WHITE, EAST_WALL=Tokens.GRAY_30, NORTH_WALL=Tokens.GRAY_20;
+    private static final int SUN=Tokens.YELLOW_30;
     private static final float ORIGIN_X=318, ORIGIN_Y=609, SUN_RADIUS=6, GROUND_RADIUS=4.8f;
     private static final double SIN=.5, COS=Math.sqrt(3)/2;
     private static final Box[] BUILDINGS=BuildingWindFlow.MODEL;
@@ -84,12 +84,12 @@ final class SunPathDiagram {
         SkyProjection.Horizontal sun=daylight?sunDirections[index]:null;
         canvas.save(); canvas.clipRect(22,438,615,682);
 
-        paint.setStyle(Paint.Style.STROKE); paint.setColor(night?0xff525252:0xffb28600); paint.setStrokeWidth(1.8f);
+        paint.setStyle(Paint.Style.STROKE); paint.setColor(night?Tokens.GRAY_70:Tokens.YELLOW_50); paint.setStrokeWidth(1.8f);
         paint.setPathEffect(dotted); canvas.drawPath(trajectory,paint); paint.setPathEffect(null);
-        surface(canvas,ground,night?0xff21272a:GROUND,night?0xff697077:OUTLINE);
+        surface(canvas,ground,night?Tokens.COOL_90:GROUND,night?Tokens.COOL_60:OUTLINE);
         canvas.save(); canvas.clipPath(ground);
-        line(canvas,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,0,night?0xff343a3f:GRID,0.9f);
-        line(canvas,0,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,night?0xff343a3f:GRID,0.9f);
+        line(canvas,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,0,night?Tokens.COOL_80:GRID,0.9f);
+        line(canvas,0,-GROUND_RADIUS,0,0,GROUND_RADIUS,0,night?Tokens.COOL_80:GRID,0.9f);
         if(sun!=null && sun.up>0.015) for(Box box:BUILDINGS) shadow(canvas,box,sun);
         canvas.restore();
 
@@ -99,7 +99,7 @@ final class SunPathDiagram {
         block(canvas,BUILDINGS[2]);
         windows(canvas);
         block(canvas,BUILDINGS[3]);
-        for(double e=.8;e<2.2;e+=.27) line(canvas,e,-.95,2.56,e,.25,2.56,night?0xff697077:0xffc6c6c6,0.8f);
+        for(double e=.8;e<2.2;e+=.27) line(canvas,e,-.95,2.56,e,.25,2.56,night?Tokens.COOL_60:Tokens.GRAY_30,0.8f);
         canvas.restore();
     }
 
@@ -122,9 +122,9 @@ final class SunPathDiagram {
 
         if(daylight) {
             PointF position=pathPoints[index];
-            paint.setStyle(Paint.Style.FILL); paint.setColor(0x44f1c21b); canvas.drawCircle(position.x,position.y,17,paint);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(Tokens.faint(Tokens.YELLOW_30,0x44)); canvas.drawCircle(position.x,position.y,17,paint);
             paint.setColor(SUN); canvas.drawCircle(position.x,position.y,12,paint);
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.2f); paint.setColor(0xfffddc69);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.2f); paint.setColor(Tokens.YELLOW_20);
             canvas.drawCircle(position.x,position.y,12,paint); paint.setStyle(Paint.Style.FILL);
         }
         canvas.restore();
@@ -193,14 +193,14 @@ final class SunPathDiagram {
 
     private void windArrows(Canvas canvas,double fromDegrees,double speed,double temperature,long elapsedMillis) {
         prepareWindPaths(fromDegrees);
-        int color=!Double.isFinite(temperature)?(night?0xfff4f4f4:0xff161616)
-            :temperature>=25?(night?0xffff8389:0xffda1e28):(night?0xff78a9ff:0xff0f62fe);
+        int color=!Double.isFinite(temperature)?(night?Tokens.GRAY_10:Tokens.GRAY_100)
+            :temperature>=25?(night?Tokens.RED_40:Tokens.RED_60):(night?Tokens.BLUE_40:Tokens.BLUE_60);
         double spacing=2.35,velocity=.3+Math.min(speed,60)*.105;
         if(lastWindFrame>0) windTime+=Math.min(250,Math.max(0,elapsedMillis-lastWindFrame))*.001*velocity;
         lastWindFrame=elapsedMillis;
         for(int stream=0;stream<windTraces.size();stream++) {
             WindTrace trace=windTraces.get(stream);
-            paint.setColor((color&0x00ffffff)|0x40000000);
+            paint.setColor(Tokens.faint(color,0x40));
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.7f);
             paint.setStrokeCap(Paint.Cap.ROUND);
             canvas.drawPath(trace.visiblePath,paint);
@@ -245,7 +245,7 @@ final class SunPathDiagram {
             }
             int opacity=(int)Math.round(255*vortex.strength);
             if(opacity<8) continue;
-            paint.setColor((color&0x00ffffff)|(opacity<<24));
+            paint.setColor(Tokens.faint(color,opacity));
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3.8f);
             paint.setStrokeCap(Paint.Cap.ROUND); canvas.drawPath(wakePath,paint);
             if(previousVisible==null || lastVisible==null) continue;
@@ -280,7 +280,7 @@ final class SunPathDiagram {
         float dx=edge.x-ORIGIN_X,dy=edge.y-ORIGIN_Y;
         float length=(float)Math.hypot(dx,dy);
         float x=edge.x+13*dx/length,y=edge.y+13*dy/length;
-        paint.setColor(0xffc6c6c6); paint.setTextSize(15); paint.setTypeface(Md.font(500)); paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Md.ON_SURFACE_VARIANT); paint.setTextSize(Type.BODY); paint.setTypeface(Md.font(500)); paint.setStyle(Paint.Style.FILL);
         paint.setTextAlign(Paint.Align.CENTER); canvas.drawText(label,x,y+5,paint); paint.setTextAlign(Paint.Align.LEFT);
     }
 
@@ -306,19 +306,19 @@ final class SunPathDiagram {
     }
 
     private void block(Canvas canvas,Box box) {
-        int outline=night?0xff697077:OUTLINE;
+        int outline=night?Tokens.COOL_60:OUTLINE;
         surface(canvas,face(box.e1,box.n0,box.bottom,box.e1,box.n1,box.bottom,
-            box.e1,box.n1,box.top,box.e1,box.n0,box.top),night?0xff21272a:EAST_WALL,outline);
+            box.e1,box.n1,box.top,box.e1,box.n0,box.top),night?Tokens.COOL_90:EAST_WALL,outline);
         surface(canvas,face(box.e0,box.n1,box.bottom,box.e1,box.n1,box.bottom,
-            box.e1,box.n1,box.top,box.e0,box.n1,box.top),night?0xff343a3f:NORTH_WALL,outline);
+            box.e1,box.n1,box.top,box.e0,box.n1,box.top),night?Tokens.COOL_80:NORTH_WALL,outline);
         surface(canvas,face(box.e0,box.n0,box.top,box.e1,box.n0,box.top,
-            box.e1,box.n1,box.top,box.e0,box.n1,box.top),night?0xff4d5358:ROOF,outline);
+            box.e1,box.n1,box.top,box.e0,box.n1,box.top),night?Tokens.COOL_70:ROOF,outline);
     }
 
     private void shadow(Canvas canvas,Box box,SkyProjection.Horizontal sun) {
         double de=-sun.east*box.top/sun.up,dn=-sun.north*box.top/sun.up;
         double[][] corners={{box.e0,box.n0},{box.e1,box.n0},{box.e1,box.n1},{box.e0,box.n1}};
-        paint.setColor(0xffa8a8a8); paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Tokens.GRAY_40); paint.setStyle(Paint.Style.FILL);
         for(int i=0;i<4;i++) {
             double[] a=corners[i],b=corners[(i+1)%4];
             canvas.drawPath(face(a[0],a[1],0,b[0],b[1],0,b[0]+de,b[1]+dn,0,a[0]+de,a[1]+dn,0),paint);
@@ -328,8 +328,8 @@ final class SunPathDiagram {
     }
 
     private void roofDetail(Canvas canvas) {
-        int grid=night?0xff697077:0xffc6c6c6;
-        surface(canvas,face(-2.55,-1.2,1.81,.28,-1.2,1.81,.28,.94,1.81,-2.55,.94,1.81),night?0xff343a3f:0xffe0e0e0,night?0xff697077:0xffa8a8a8);
+        int grid=night?Tokens.COOL_60:Tokens.GRAY_30;
+        surface(canvas,face(-2.55,-1.2,1.81,.28,-1.2,1.81,.28,.94,1.81,-2.55,.94,1.81),night?Tokens.COOL_80:Tokens.GRAY_20,night?Tokens.COOL_60:Tokens.GRAY_40);
         for(double e=-2.25;e<.25;e+=.35) line(canvas,e,-1.2,1.82,e,.94,1.82,grid,0.7f);
         for(double n=-.8;n<.94;n+=.38) line(canvas,-2.55,n,1.82,.28,n,1.82,grid,0.7f);
     }
@@ -349,11 +349,11 @@ final class SunPathDiagram {
     private void window(Canvas canvas,Path pane) {
         if(night) {
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setStrokeWidth(10); paint.setColor(0x20f1c21b); canvas.drawPath(pane,paint);
-            paint.setStrokeWidth(6); paint.setColor(0x36f1c21b); canvas.drawPath(pane,paint);
-            paint.setStrokeWidth(3); paint.setColor(0x66fddc69); canvas.drawPath(pane,paint);
+            paint.setStrokeWidth(10); paint.setColor(Tokens.faint(Tokens.YELLOW_30,0x20)); canvas.drawPath(pane,paint);
+            paint.setStrokeWidth(6); paint.setColor(Tokens.faint(Tokens.YELLOW_30,0x36)); canvas.drawPath(pane,paint);
+            paint.setStrokeWidth(3); paint.setColor(Tokens.faint(Tokens.YELLOW_20,0x66)); canvas.drawPath(pane,paint);
             paint.setStrokeJoin(Paint.Join.MITER);
         }
-        surface(canvas,pane,night?0xfffddc69:0xffa8a8a8,night?0xfffcf4d6:0xff8d8d8d);
+        surface(canvas,pane,night?Tokens.YELLOW_20:Tokens.GRAY_40,night?Tokens.YELLOW_10:Tokens.GRAY_50);
     }
 }

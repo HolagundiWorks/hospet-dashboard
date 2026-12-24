@@ -21,10 +21,10 @@ import java.math.BigDecimal;
  * Tapping the description swaps in the app's own letter keyboard.
  */
 final class MeasureEditor {
-    private static final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, MUTED=Md.OUTLINE;
-    private static final int PANEL=Md.CONTAINER, DIGIT=Md.CONTAINER_HIGH, FUNCTION=Md.SECONDARY_CONTAINER;
-    private static final int BLUE=Md.PRIMARY, CYAN=Md.PRIMARY, RED=Md.ERROR;
-    private static final int OPERATOR_TEXT=Md.PRIMARY, UNIT=Md.TERTIARY_CONTAINER, NEXT=Md.PRIMARY_CONTAINER;
+    private final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, MUTED=Md.OUTLINE;
+    private final int PANEL=Md.CONTAINER, DIGIT=Md.CONTAINER_HIGH, FUNCTION=Md.SECONDARY_CONTAINER;
+    private final int BLUE=Md.PRIMARY, CYAN=Md.PRIMARY, RED=Md.ERROR;
+    private final int OPERATOR_TEXT=Md.ON_SURFACE, UNIT=Md.TERTIARY_CONTAINER, NEXT=Md.action;
     private static final String OPERATORS="÷×−+";
 
     /** What the person chose to do with the row. */
@@ -81,9 +81,9 @@ final class MeasureEditor {
 
     /** A full-screen dialog with the system bars kept hidden, shared by both row editors. */
     static Dialog screen(Activity activity) {
-        Dialog dialog=new Dialog(activity,android.R.style.Theme_Material_NoActionBar_Fullscreen);
+        Dialog dialog=new Dialog(activity,Md.dark?android.R.style.Theme_Material_NoActionBar_Fullscreen:android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
         if(dialog.getWindow()!=null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(BLACK));
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Md.SURFACE));
             dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
             dialog.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
@@ -114,7 +114,7 @@ final class MeasureEditor {
             LinearLayout box=new LinearLayout(activity); box.setPadding(dp(10),0,dp(10),0);
             String unit=i==0?"":i==2 && work!=null && work.shape.steel(work.unit,work.name)?" (mm)":imperial?" (ft in)":" (m)";
             box.addView(label(names[i]+(fixed(i)?", fixed":unit),Type.BODY,SECONDARY,medium),new LinearLayout.LayoutParams(-2,-1));
-            values[i]=label("",Type.HEADLINE,WHITE,semibold); values[i].setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+            values[i]=label("",Type.HEADLINE,WHITE,Md.mono(600)); values[i].setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
             values[i].setMaxLines(1);
             values[i].setAutoSizeTextTypeUniformWithConfiguration(8,(int)Type.HEADLINE,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             box.addView(values[i],new LinearLayout.LayoutParams(0,-1,1));
@@ -125,7 +125,7 @@ final class MeasureEditor {
         }
         // Each is as tall as with all four.
         if(shown<4) left.addView(new View(activity),new LinearLayout.LayoutParams(1,0,4-shown));
-        total=label("",Type.HEADLINE,CYAN,semibold); total.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        total=label("",Type.HEADLINE,WHITE,Md.mono(600)); total.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
         total.setMaxLines(1); total.setAutoSizeTextTypeUniformWithConfiguration(8,(int)Type.HEADLINE,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         left.addView(total,new LinearLayout.LayoutParams(-1,dp(42)));
 
@@ -248,9 +248,7 @@ final class MeasureEditor {
         for(int i=0;i<4;i++) {
             values[i].setText(worked(i));
             values[i].setTextColor(WHITE);
-            GradientDrawable shape=rounded(DIGIT);
-            if(i==field) shape.setStroke(dp(2),BLUE);
-            boxes[i].setBackground(shape);
+            boxes[i].setBackground(Md.input(activity,i==field,false));
             boxes[i].setSelected(i==field);
         }
         if(!bare) describe(0);
@@ -295,7 +293,7 @@ final class MeasureEditor {
         boolean unit=name.equals("ft") || name.equals("in"),number=name.matches("[0-9.]");
         String face=name.equals("ft")?"′ ft":name.equals("in")?"″ in":name;
         int color=name.equals("Next")?NEXT:unit?UNIT:number?DIGIT:FUNCTION;
-        TextView key=Md.button(activity,color,OPERATORS.contains(name)?OPERATOR_TEXT:name.equals("C")?RED:WHITE);
+        TextView key=Md.button(activity,color,name.equals("Next")?Md.onAction:OPERATORS.contains(name)?OPERATOR_TEXT:WHITE);
         key.setText(face); key.setTextSize(Type.HEADLINE); key.setTypeface(number?regular:medium); key.setIncludeFontPadding(false);
         key.setContentDescription(name.equals("ft")?"Feet":name.equals("in")?"Inches":name.equals("⌫")?"Delete":name.equals("C")?"Clear":name);
         if(unit && !imperial) key.setAlpha(.35f);

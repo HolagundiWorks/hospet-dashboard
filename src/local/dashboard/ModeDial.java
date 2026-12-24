@@ -22,7 +22,7 @@ import java.util.function.IntFunction;
  * Swipe to change the selection; tap to act on it.
  */
 final class ModeDial extends View {
-    private static final int WHITE=Md.ON_SURFACE;
+    private final int WHITE=Md.ON_SURFACE;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Typeface semibold;
     private final SharedPreferences data;

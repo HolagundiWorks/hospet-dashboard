@@ -138,10 +138,12 @@ function Build-SuiteApp($Name, $Folder, [string[]]$Drawables, [string[]]$Assets)
     if (Test-Path -LiteralPath $shared) { Remove-Item -LiteralPath $shared -Recurse -Force }
     New-Item -ItemType Directory -Force "$shared\res\values", "$shared\res\drawable", "$shared\assets" | Out-Null
     Copy-Item -Path (Join-Path $project 'res\values\*.xml') -Destination "$shared\res\values"
-    foreach ($drawable in @('carbon_home', 'ic_launcher_background') + $Drawables) {
+    New-Item -ItemType Directory -Force "$shared\res\values-night" | Out-Null
+    Copy-Item -Path (Join-Path $project 'res\values-night\*.xml') -Destination "$shared\res\values-night"
+    foreach ($drawable in @('carbon_home', 'carbon_settings', 'ic_launcher_background') + $Drawables) {
         Copy-Item -LiteralPath (Join-Path $project "res\drawable\$drawable.xml") -Destination "$shared\res\drawable"
     }
-    Copy-Item -Path (Join-Path $project 'assets\GoogleSansFlex*'), (Join-Path $project 'assets\MaterialSymbols-LICENSE.md') -Destination "$shared\assets"
+    Copy-Item -Path (Join-Path $project 'assets\IBMPlex*'), (Join-Path $project 'assets\MaterialSymbols-LICENSE.md') -Destination "$shared\assets"
     foreach ($asset in $Assets) { Copy-Item -Path (Join-Path $project "assets\$asset") -Destination "$shared\assets" }
     # Added by jar, as aapt2 writes the folders inside an assets folder with backslashes on Windows.
     $contents = @(if (Test-Path -LiteralPath (Join-Path $app 'assets')) { , @($app, 'assets') })

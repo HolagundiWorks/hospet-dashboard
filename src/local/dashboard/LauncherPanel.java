@@ -28,10 +28,10 @@ import java.util.Comparator;
 import java.util.List;
 
 final class LauncherPanel extends FrameLayout {
-    private static final int BLACK = Md.SURFACE;
-    private static final int WHITE = Md.ON_SURFACE;
-    private static final int BORDER = Md.OUTLINE_VARIANT;
-    private static final int LAYER = Md.CONTAINER;
+    private final int BLACK = Md.SURFACE;
+    private final int WHITE = Md.ON_SURFACE;
+    private final int BORDER = Md.OUTLINE_VARIANT;
+    private final int LAYER = Md.CONTAINER;
     private final Activity activity;
     private final PackageManager packages;
     private final LinearLayout rail;

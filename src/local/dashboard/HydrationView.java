@@ -9,7 +9,7 @@ import android.view.View;
 
 /** Today's water: a glass inside a ring with one arc per glass of the goal. Tap to add one. */
 final class HydrationView extends View {
-    private static final int TRACK=Md.CONTAINER_HIGH, CYAN=Md.PRIMARY;
+    private final int TRACK=Md.CONTAINER_HIGH, CYAN=Md.PRIMARY;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Drawable glass;
     private int glasses,goal=1;

@@ -11,8 +11,7 @@ import android.widget.TextView;
 
 /** One selection list row, full screen: three fields over the app's own keyboard. */
 final class SelectionEditor {
-    private static final int SECONDARY=Md.ON_SURFACE_VARIANT, BLUE=Md.PRIMARY, RED=Md.ERROR;
-
+    
     private SelectionEditor() { }
 
     /** The row is {description, selected item, area or quantity}. Returns the dialog so the caller can watch it close. */
@@ -36,10 +35,10 @@ final class SelectionEditor {
             result.save(saved,another);
         };
         LinearLayout actions=new LinearLayout(activity);
-        actions.addView(action(activity,adding?"Close":"Delete row",adding?SECONDARY:RED,()->{ if(!adding) result.delete(); dialog.dismiss(); }),new LinearLayout.LayoutParams(0,-1,1));
-        if(!adding) actions.addView(action(activity,"Close",SECONDARY,dialog::dismiss),new LinearLayout.LayoutParams(0,-1,1));
-        actions.addView(action(activity,"Save & next",BLUE,()->save.accept(true)),new LinearLayout.LayoutParams(0,-1,1));
-        actions.addView(action(activity,"Save",BLUE,()->save.accept(false)),new LinearLayout.LayoutParams(0,-1,1));
+        actions.addView(action(activity,adding?"Close":"Delete row",adding?Md.ON_SURFACE_VARIANT:Md.ERROR,()->{ if(!adding) result.delete(); dialog.dismiss(); }),new LinearLayout.LayoutParams(0,-1,1));
+        if(!adding) actions.addView(action(activity,"Close",Md.ON_SURFACE_VARIANT,dialog::dismiss),new LinearLayout.LayoutParams(0,-1,1));
+        actions.addView(action(activity,"Save & next",Md.PRIMARY,()->save.accept(true)),new LinearLayout.LayoutParams(0,-1,1));
+        actions.addView(action(activity,"Save",Md.PRIMARY,()->save.accept(false)),new LinearLayout.LayoutParams(0,-1,1));
         screen.addView(actions,new LinearLayout.LayoutParams(-1,dp(activity,36)));
 
         int[] chosen={0};

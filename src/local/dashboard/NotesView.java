@@ -27,9 +27,9 @@ import java.util.Map;
  * on its own full screen with a keypad or keyboard in the app's style. Names and blank notes use the same keyboard.
  */
 final class NotesView extends LinearLayout {
-    private static final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT;
-    private static final int MUTED=Md.OUTLINE, BORDER=Md.OUTLINE_VARIANT, LAYER=Md.CONTAINER_HIGH;
-    private static final int BLUE=Md.PRIMARY, CYAN=Md.PRIMARY, RED=Md.ERROR;
+    private final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT;
+    private final int MUTED=Md.OUTLINE, BORDER=Md.OUTLINE_VARIANT, LAYER=Md.CONTAINER_HIGH;
+    private final int BLUE=Md.PRIMARY, CYAN=Md.PRIMARY, RED=Md.ERROR;
     private static final DateTimeFormatter STAMP=DateTimeFormatter.ofPattern("EEE, dd MMM yyyy · h:mm a",Locale.ENGLISH);
     // Column headings and relative widths; the first is the serial number and the descriptions are left aligned.
     private static final String[] MEASURE_HEADS={"Sl","Description","Nos","Length","Breadth","Height/Depth","Total qty","UoM"};
@@ -142,15 +142,15 @@ final class NotesView extends LinearLayout {
         EditText title=TextKeyboard.field(activity,note.title,"Name of the note");
         uses(title,"Done",this::hideKeyboard);
         watch(title,()->{note.title=title.getText().toString();store.save(note);});
-        LayoutParams name=new LayoutParams(0,dp(36),1); name.setMargins(0,0,dp(8),0);
+        LayoutParams name=new LayoutParams(0,-1,1); name.setMargins(0,0,dp(8),0);
         header.addView(title,name);
         done=action("Done",BLUE,this::hideKeyboard); done.setVisibility(GONE);
         header.addView(done,new LayoutParams(-2,-1));
         // Upright, what can be done with the note stands in a row of its own.
         boolean upright=Md.upright(activity); LinearLayout tools=upright?row():header;
         if(note.kind==NoteStore.Kind.MEASURE) {
-            tools.addView(unit(note,"Metric",false),new LayoutParams(-2,dp(30)));
-            tools.addView(unit(note,"Imperial",true),new LayoutParams(-2,dp(30)));
+            tools.addView(unit(note,"Metric",false),new LayoutParams(-2,-1));
+            tools.addView(unit(note,"Imperial",true),new LayoutParams(-2,-1));
         }
         if(upright) tools.addView(new View(activity),new LayoutParams(0,1,1));
         if(note.kind==NoteStore.Kind.BLANK && dictation!=null) tools.addView(action("Dictate",BLUE,()->dictate(note)),new LayoutParams(-2,-1));
@@ -167,7 +167,7 @@ final class NotesView extends LinearLayout {
 
     private TextView unit(NoteStore.Note note,String name,boolean imperial) {
         boolean chosen=note.imperial==imperial;
-        TextView choice=Md.button(activity,chosen?Md.SECONDARY_CONTAINER:LAYER,chosen?WHITE:SECONDARY);
+        TextView choice=Md.button(activity,chosen?Md.ON_SURFACE:Md.CONTAINER_HIGHEST,chosen?Md.SURFACE:Md.ON_SURFACE);
         choice.setText(name); choice.setTextSize(Type.BODY); choice.setTypeface(medium);
         choice.setPadding(dp(11),0,dp(11),0); choice.setSelected(chosen);
         choice.setOnClickListener(v->{

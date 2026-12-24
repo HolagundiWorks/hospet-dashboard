@@ -74,7 +74,7 @@ final class NotePdf {
 
     private void write(NoteStore.Note note) {
         newPage();
-        Brand.draw(canvas,MARGIN,y+LOGO,LOGO,0xff161616);
+        Brand.draw(canvas,MARGIN,y+LOGO,LOGO,Tokens.GRAY_100);
         y+=LOGO+16;
         paragraph(note.title.trim().isEmpty()?note.kind.title:note.title.trim(),paint(18,true));
         paragraph(note.kind.title+" · "+STAMP.format(Instant.ofEpochMilli(note.created).atZone(PersonalData.HOSPET)),paint(9,false));
@@ -125,7 +125,7 @@ final class NotePdf {
             x+=(width-2*MARGIN)*widths[i]/all;
         }
         y+=tall;
-        Paint rule=new Paint(); rule.setColor(0xffbbbbbb); rule.setStrokeWidth(.6f);
+        Paint rule=new Paint(); rule.setColor(Tokens.GRAY_30); rule.setStrokeWidth(.6f);
         canvas.drawLine(MARGIN,y,width-MARGIN,y,rule);
     }
 
@@ -165,7 +165,7 @@ final class NotePdf {
 
     private static TextPaint paint(float size,boolean bold) {
         TextPaint paint=new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(0xff000000); paint.setTextSize(size); paint.setTypeface(Md.font(bold?700:400));
+        paint.setColor(Tokens.BLACK); paint.setTextSize(size); paint.setTypeface(Md.font(bold?700:400));
         return paint;
     }
 }

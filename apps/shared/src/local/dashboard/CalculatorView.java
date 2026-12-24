@@ -22,10 +22,10 @@ import android.widget.TextView;
 final class CalculatorView extends LinearLayout {
     /** The result and the input panels are equally tall, so the tape and the keys start level. */
     private static final int TOP=108;
-    private static final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, MUTED=Md.OUTLINE;
-    private static final int PANEL=Md.CONTAINER, DIGIT=Md.CONTAINER_HIGH, FUNCTION=Md.SECONDARY_CONTAINER, BORDER=Md.OUTLINE_VARIANT;
-    private static final int LINK=Md.PRIMARY, OPERATOR_TEXT=Md.PRIMARY, UNIT=Md.TERTIARY_CONTAINER, EQUALS=Md.PRIMARY_CONTAINER;
-    private static final int CLEAR_TEXT=Md.ERROR;
+    private final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, MUTED=Md.OUTLINE;
+    private final int PANEL=Md.CONTAINER, DIGIT=Md.CONTAINER_HIGH, FUNCTION=Md.SECONDARY_CONTAINER, BORDER=Md.OUTLINE_VARIANT;
+    private final int LINK=Md.PRIMARY, OPERATOR_TEXT=Md.ON_SURFACE, UNIT=Md.TERTIARY_CONTAINER, EQUALS=Md.action;
+    private final int CLEAR_TEXT=Md.ERROR;
     private static final String OPERATORS="÷×−+";
     private final Typeface regular,medium,semibold,mono;
     private final SharedPreferences data;
@@ -40,7 +40,7 @@ final class CalculatorView extends LinearLayout {
         super(context);
         boolean upright=Md.upright(context);
         regular=face(400); medium=face(500); semibold=face(600);
-        mono=Md.font(400);
+        mono=Md.mono(400);
         data=TapeProvider.store(context);
         setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.GAP-2),dp(Md.MARGIN-2),dp(Md.MARGIN-2));
 
@@ -49,7 +49,7 @@ final class CalculatorView extends LinearLayout {
         LinearLayout result=column(); result.setPadding(dp(Md.PAD),dp(8),dp(Md.PAD),dp(8)); result.setBackground(rounded(PANEL));
         kind=label("",Type.CAPTION,MUTED,semibold);
         result.addView(kind,new LayoutParams(-1,dp(20)));
-        metricResult=label("",Type.HEADLINE,WHITE,semibold); imperialResult=label("",Type.HEADLINE,WHITE,semibold);
+        metricResult=label("",Type.HEADLINE,WHITE,Md.mono(600)); imperialResult=label("",Type.HEADLINE,WHITE,Md.mono(600));
         for(TextView line:new TextView[]{metricResult,imperialResult}) {
             line.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL); fit(line,(int)Type.HEADLINE);
             line.setOnClickListener(v->copy(line));
@@ -159,7 +159,7 @@ final class CalculatorView extends LinearLayout {
         boolean operator=OPERATORS.contains(name);
         boolean number=name.matches("[0-9.]");
         String face=name.equals("ft")?"′ ft":name.equals("in")?"″ in":name;
-        int text=operator?OPERATOR_TEXT:name.equals("C")?CLEAR_TEXT:WHITE;
+        int text=name.equals("=")?Md.onAction:operator?OPERATOR_TEXT:WHITE;
         int color=name.equals("=")?EQUALS:unit?UNIT:number?DIGIT:FUNCTION;
         TextView key=Md.button(getContext(),color,text);
         key.setText(face); key.setTextSize(Type.HEADLINE); key.setTypeface(number?regular:medium); key.setIncludeFontPadding(false);
@@ -200,6 +200,10 @@ final class CalculatorView extends LinearLayout {
         Md.toast(this,"Copied "+result.getText());
     }
 
+    /** What is being typed, to keep it when the screen is built again. */
+    String typed() { return expression.toString(); }
+    void type(String text) { expression.setLength(0); expression.append(text); show(); }
+
     void show() {
         showTape();
         entry.setText(expression.length()==0?"0":expression);
@@ -233,10 +237,10 @@ final class CalculatorView extends LinearLayout {
             if(line.isEmpty()) continue;
             String[] parts=line.split("  =  ",2);
             LinearLayout item=column(); item.setPadding(0,dp(5),0,dp(5));
-            TextView line0=right(parts[0],Type.HEADLINE,MUTED,regular); fit(line0,(int)Type.HEADLINE); line0.setMaxLines(2);
+            TextView line0=right(parts[0],Type.HEADLINE,MUTED,mono); fit(line0,(int)Type.HEADLINE); line0.setMaxLines(2);
             item.addView(line0,new LayoutParams(-1,dp(30)));
             if(parts.length>1) {
-                TextView line1=right(parts[1],Type.HEADLINE,WHITE,medium); fit(line1,(int)Type.HEADLINE);
+                TextView line1=right(parts[1],Type.HEADLINE,WHITE,Md.mono(600)); fit(line1,(int)Type.HEADLINE);
                 item.addView(line1,new LayoutParams(-1,dp(30)));
             }
             item.setOnClickListener(v->{ expression.setLength(0); expression.append(parts[0]); show(); });

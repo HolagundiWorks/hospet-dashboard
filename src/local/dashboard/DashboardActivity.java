@@ -1,5 +1,6 @@
 package local.dashboard;
 
+import android.app.Dialog;
 import android.app.Activity;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -125,8 +126,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
     };
 
     @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        Md.init(this);
+        Look.before(this); super.onCreate(state); Md.init(this); Look.apply(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (android.os.Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true);
         cache = getSharedPreferences("dashboard-data", MODE_PRIVATE);
@@ -175,6 +175,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         if(state==null) opened(getIntent());
     }
 
+    @Override public void onConfigurationChanged(android.content.res.Configuration now) { super.onConfigurationChanged(now); Look.follow(this); }
     @Override public void onRequestPermissionsResult(int request,String[] names,int[] results) { super.onRequestPermissionsResult(request,names,results); if(request==Site.ASK) siteScreen.answered(); }
 
     @Override protected void onResume() {
@@ -244,7 +245,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
-        super.onWindowFocusChanged(focused);
+        super.onWindowFocusChanged(focused); Look.follow(this);
         if (focused) immersive();
     }
 
@@ -369,6 +370,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         panel.setOrientation(android.widget.LinearLayout.VERTICAL);
         android.widget.LinearLayout more=new android.widget.LinearLayout(this);
         more.setOrientation(android.widget.LinearLayout.VERTICAL);
+        Dialog[] page={null}; android.widget.LinearLayout.LayoutParams tall=new android.widget.LinearLayout.LayoutParams(-1,Math.round(48*getResources().getDisplayMetrics().density)); panel.addView(Popup.theme(this,()->page[0].dismiss()),tall);
         addToggle(panel,"Automatic night dim",DashboardSettings.NIGHT_DIM,()->updateBrightness(true));
         android.widget.TextView brightness=new android.widget.TextView(this);
         brightness.setTextColor(Md.ON_SURFACE_VARIANT);
@@ -407,7 +409,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             if(settings.getBoolean(DashboardSettings.AIRCRAFT,true)) flights.start(); else flights.stop();
             dashboard.invalidate();
         });
-        Popup.show(this,"Dashboard settings",Popup.columns(this,panel,more),720,Popup.run("Use on PC",Popup.TONAL,()->PcLink.show(this)),Popup.run("Backup",Popup.TONAL,this::showBackup),Popup.run("About",Popup.TONAL,this::showAbout),Popup.run("Done",Popup.FILLED,()->{}));
+        page[0]=Popup.show(this,"Dashboard settings",Popup.columns(this,panel,more),720,Popup.run("Use on PC",Popup.TONAL,()->PcLink.show(this)),Popup.run("Backup",Popup.TONAL,this::showBackup),Popup.run("About",Popup.TONAL,this::showAbout),Popup.run("Done",Popup.FILLED,()->{}));
     }
 
     /** The phone's own file picker, for a backup that may have come from another phone. */
@@ -674,22 +676,22 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
     }
 
     private final class DashboardView extends View {
-        private static final int BACKGROUND = Md.SURFACE;
-        private static final int WHITE = Md.ON_SURFACE;
-        private static final int SECONDARY = Md.ON_SURFACE_VARIANT; // Cool gray 30
-        private static final int MUTED = Md.OUTLINE; // Cool gray 40
-        private static final int BORDER = Md.OUTLINE_VARIANT; // Cool gray 70
-        private static final int TRACK = Md.CONTAINER_HIGHEST; // Cool gray 80
-        private static final int LAYER = Md.CONTAINER_HIGH;
-        private static final int PRIMARY = Md.PRIMARY; // Purple 30
-        private static final int PRIMARY_PRESSED = Md.PRIMARY; // Purple 40
-        private static final int PURPLE_DARK = Md.PRIMARY_CONTAINER; // Purple 70
-        private static final int INFO = Md.PRIMARY;
-        private static final int SUCCESS = Md.SUCCESS; // Green 30
-        private static final int WEATHER_ACCENT = Md.WARNING; // Yellow 20
-        private static final int WARNING = Md.WARNING;
-        private static final int CAUTION = Md.CAUTION;
-        private static final int ERROR = Md.ERROR; // Red 40
+        private final int BACKGROUND = Md.SURFACE;
+        private final int WHITE = Md.ON_SURFACE;
+        private final int SECONDARY = Md.ON_SURFACE_VARIANT; // Cool gray 30
+        private final int MUTED = Md.OUTLINE; // Cool gray 40
+        private final int BORDER = Md.OUTLINE_VARIANT; // Cool gray 70
+        private final int TRACK = Md.CONTAINER_HIGHEST; // Cool gray 80
+        private final int LAYER = Md.CONTAINER_HIGH;
+        private final int PRIMARY = Md.PRIMARY; // Purple 30
+        private final int PRIMARY_PRESSED = Md.PRIMARY; // Purple 40
+        private final int PURPLE_DARK = Md.PRIMARY_CONTAINER; // Purple 70
+        private final int INFO = Md.PRIMARY;
+        private final int SUCCESS = Md.SUCCESS; // Green 30
+        private final int WEATHER_ACCENT = Md.WARNING; // Yellow 20
+        private final int WARNING = Md.WARNING;
+        private final int CAUTION = Md.CAUTION;
+        private final int ERROR = Md.ERROR; // Red 40
         private static final int ALERT_CONTROL = 1, SOLAR_CONTROL = 2, EVENT_CONTROL = 3, WIND_CONTROL = 4;
         private static final float WIDTH = 1440f, HEIGHT = 746f;
 
@@ -1156,7 +1158,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
                 line(c,cx,cy,cx+r*(float)Math.cos(a),cy+r*(float)Math.sin(a),TRACK);
             }
             if(max>0) {
-                paint.setColor(glassTheme?0xffa8a8a8:INFO);
+                paint.setColor(glassTheme?Tokens.GRAY_40:INFO);
                 for(int i=0;i<8;i++) if(frequency[i]>0) {
                     float length=r*frequency[i]/max;
                     c.drawArc(cx-length,cy-length,cx+length,cy+length,i*45-110,40,true,paint);
@@ -1219,7 +1221,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             } else {
                 fit(c,"Today's Panchānga unavailable",960,238,sp(Type.TITLE),440,WHITE,medium);
             }
-            paint.setStyle(Paint.Style.FILL); paint.setColor((WARNING&0x00ffffff)|0x24000000);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(Tokens.faint(WARNING,0x24));
             c.drawRoundRect(960,442,1400,496,GlassDashboardTheme.RADIUS,GlassDashboardTheme.RADIUS,paint);
             text(c,"Rahu Kala",974,477,sp(Type.BODY),WARNING,medium);
             String rahu=rahuKala(today);

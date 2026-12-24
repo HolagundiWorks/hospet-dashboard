@@ -12,7 +12,7 @@ $exe = Join-Path $out 'ARLU Receive.exe'
     "/resource:$here\ReceiveWindow.xaml,ReceiveWindow.xaml" "/resource:$here\arlu.ico,arlu.ico" "/lib:$net,$net\WPF" `
     /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll /r:System.Security.dll /r:System.Web.Extensions.dll "$here\Receive.cs"
 if ($LASTEXITCODE -ne 0) { throw 'The build failed' }
-Copy-Item (Join-Path $assets 'GoogleSansFlex.ttf') $out -Force
+Copy-Item (Join-Path $assets 'IBMPlexSans.ttf') $out -Force
 
 # The installer's pictures, drawn from the logo in the app's own window.
 Add-Type -AssemblyName PresentationCore, WindowsBase

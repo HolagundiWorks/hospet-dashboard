@@ -140,7 +140,7 @@ final class SiteView extends LinearLayout {
         boolean upright=Md.upright(activity); LinearLayout tools=upright?row():header;
         if(file.measured()) {
             header.addView(action(file.name.isEmpty()?"Name":"Rename",Md.PRIMARY,this::rename),new LayoutParams(-2,-1));
-            tools.addView(unit("Metric",false),new LayoutParams(-2,dp(30))); tools.addView(unit("Imperial",true),new LayoutParams(-2,dp(30))); if(upright) tools.addView(new View(activity),new LayoutParams(0,1,1));
+            tools.addView(unit("Metric",false),new LayoutParams(-2,-1)); tools.addView(unit("Imperial",true),new LayoutParams(-2,-1)); if(upright) tools.addView(new View(activity),new LayoutParams(0,1,1));
             tools.addView(action("Send",Md.PRIMARY,()->send(file)),new LayoutParams(-2,-1));
         } else { if(upright) tools.addView(new View(activity),new LayoutParams(0,1,1)); tools.addView(action("Measure",Md.PRIMARY,()->askCode(file)),new LayoutParams(-2,-1)); }
         tools.addView(action("Delete",Md.ERROR,()->Popup.confirm(activity,file.measured()?"Delete these measurements?":"Delete this rate list?",file.measured()?"They cannot be brought back.":"Measurements taken by it stay.","Keep","Delete",()->{ store.delete(file); showAll(); })),new LayoutParams(-2,-1));
@@ -183,12 +183,12 @@ final class SiteView extends LinearLayout {
                 try { BigDecimal value=Units.quantity(one.cells,unit); quantity=one.mark.gone()?"removed":value==null?"":ArchiCalc.number(value); if(value!=null && !one.mark.gone()) sum=sum.add(value); } catch(IllegalArgumentException | ArithmeticException no) { quantity="Check"; bad=wrong=true; }
                 String[] figures={String.valueOf(++at),one.cells[0],one.cells[1],size(item,2,one.cells),size(item,3,one.cells),size(item,4,one.cells),quantity,unit.name}; LinearLayout line=upright?stacked(figures,bad,one.mark.gone()):cells(figures,bad?Md.ERROR:Md.ON_SURFACE,400);
                 line.setOnClickListener(v->tapped(item,one)); lines.addView(line,new LayoutParams(-1,upright?-2:dp(38)));
-                TextView why=marks(item,one); if(why!=null) lines.addView(why); if(!one.mark.change.isEmpty()) { line.setBackgroundColor(0xff302400); why.setBackgroundColor(0xff302400); }
+                TextView why=marks(item,one); if(why!=null) lines.addView(why); if(!one.mark.change.isEmpty()) { line.setBackgroundColor(Md.NOTICE); why.setBackgroundColor(Md.NOTICE); }
                 if(one.mark.gone() && !upright) for(int i=1;i<6;i++) ((TextView)line.getChildAt(i)).setPaintFlags(android.graphics.Paint.STRIKE_THRU_TEXT_FLAG|android.graphics.Paint.ANTI_ALIAS_FLAG); lines.addView(rule(),new LayoutParams(-1,dp(1)));
             }
             LinearLayout band=row(); band.setBackgroundColor(Md.CONTAINER); band.setPadding(dp(Md.PAD),dp(4),0,dp(4)); TextView name=label(++number+".  "+item.name,Type.BODY,Md.ON_SURFACE,600); name.setMaxLines(2); name.setEllipsize(TextUtils.TruncateAt.END); band.addView(name,new LayoutParams(0,-2,1));
             TextView total=label(wrong?unit.needs():ArchiCalc.number(sum)+" "+unit.name,Type.BODY,wrong?Md.ERROR:Md.PRIMARY,600); total.setPadding(dp(12),0,dp(4),0); band.addView(total);
-            TextView add=action("+ Add",Md.PRIMARY,()->measure(item,null)); add.setContentDescription("Add a measurement to "+item.name); band.addView(add,new LayoutParams(-2,dp(36))); body.addView(band,new LayoutParams(-1,-2)); body.addView(lines);
+            TextView add=action("+ Add",Md.PRIMARY,()->measure(item,null)); add.setContentDescription("Add a measurement to "+item.name); band.addView(add,new LayoutParams(-2,dp(48))); body.addView(band,new LayoutParams(-1,-2)); body.addView(lines);
         }
         body.addView(action("+ Add item of work",Md.PRIMARY,()->pick(file)),new LayoutParams(-2,dp(42)));
     }
@@ -251,7 +251,7 @@ final class SiteView extends LinearLayout {
     private void keep(SiteFile sheet) { store.save(sheet); if(open==sheet) show(sheet); }
 
     private TextView unit(String name,boolean imperial) {
-        boolean chosen=open.imperial==imperial; TextView choice=Md.button(activity,chosen?Md.SECONDARY_CONTAINER:Md.CONTAINER_HIGH,chosen?Md.ON_SURFACE:Md.ON_SURFACE_VARIANT); choice.setText(name); choice.setTextSize(Type.BODY); choice.setTypeface(Md.font(500));
+        boolean chosen=open.imperial==imperial; TextView choice=Md.button(activity,chosen?Md.ON_SURFACE:Md.CONTAINER_HIGHEST,chosen?Md.SURFACE:Md.ON_SURFACE); choice.setText(name); choice.setTextSize(Type.BODY); choice.setTypeface(Md.font(500));
         choice.setPadding(dp(11),0,dp(11),0); choice.setSelected(chosen); choice.setOnClickListener(v->{ open.imperial=imperial; store.rememberUnit(imperial); keep(open); });
         return choice;
     }
