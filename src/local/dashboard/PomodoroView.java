@@ -15,7 +15,7 @@ import java.util.Locale;
 
 /** Daily focus: the Pomodoro dial (drag to set, tap to start or pause, double-tap to reset) with a ring of the day's sessions inside it. */
 final class PomodoroView extends View {
-    private static final int WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, TRACK=Md.CONTAINER_HIGH, INFO=Md.PRIMARY, SUCCESS=Md.SUCCESS;
+    private final int WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, TRACK=Md.CONTAINER_HIGH, INFO=Md.PRIMARY, SUCCESS=Md.SUCCESS;
 
     private static final int DAILY_SESSIONS=8;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);

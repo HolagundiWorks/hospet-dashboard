@@ -11,7 +11,7 @@ import java.time.Instant;
 /** The night-sky theme: flat, slightly see-through cards over the live sky. */
 final class GlassDashboardTheme {
     private static final int WIDTH=1440, HEIGHT=746;
-    static final float RADIUS=7f;  // Md.CORNER in the 1440x746 design.
+    static final float RADIUS=0;  // Md.CORNER
     // The title bar lies over the top, down to 94.
     // Md's grid in this canvas's units: 22 from the edge, 15 between cards, three equal columns beside the Panchanga.
     static final RectF[] CARDS={
@@ -20,7 +20,7 @@ final class GlassDashboardTheme {
         new RectF(22,390,615,724), new RectF(631,390,920,724),
         new RectF(935,109,1425,724)
     };
-    private static final int CARD=(Md.CONTAINER&0x00ffffff)|0xd9000000;
+    private final int CARD=Tokens.faint(Md.CONTAINER,0xd9);
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private RenderNode skyLayer;
     private long cachedMinute=Long.MIN_VALUE;

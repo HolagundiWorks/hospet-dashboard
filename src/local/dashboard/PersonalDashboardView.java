@@ -27,9 +27,9 @@ import java.util.Locale;
 /** The local-first Plan and Health screens. */
 final class PersonalDashboardView extends LinearLayout {
     enum Page { PLAN, HEALTH }
-    private static final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT;
-    private static final int MUTED=Md.OUTLINE, BORDER=Md.OUTLINE_VARIANT, LAYER=Md.CONTAINER_HIGH;
-    private static final int BLUE=Md.PRIMARY, CYAN=Md.PRIMARY, GREEN=Md.SUCCESS;
+    private final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT;
+    private final int MUTED=Md.OUTLINE, BORDER=Md.OUTLINE_VARIANT, LAYER=Md.CONTAINER_HIGH;
+    private final int BLUE=Md.PRIMARY, CYAN=Md.PRIMARY, GREEN=Md.SUCCESS;
     private static final DateTimeFormatter TIME=DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH);
     private static final DateTimeFormatter EVENT=DateTimeFormatter.ofPattern("EEE, dd MMM · h:mm a",Locale.ENGLISH);
     private final Activity activity;
@@ -69,7 +69,7 @@ final class PersonalDashboardView extends LinearLayout {
         refresh();
     }
 
-    private static final int[] DIAL_ACCENTS={BLUE,GREEN,CYAN};
+    private final int[] DIAL_ACCENTS={BLUE,GREEN,CYAN};
 
     /** The three exercises on one dial; see ModeDial for the gestures. Each ring's arcs are its breath phases. */
     private void breathingButtons(LinearLayout body) {
@@ -149,17 +149,18 @@ final class PersonalDashboardView extends LinearLayout {
         text.setPadding(dp(8),0,0,0); text.setOnClickListener(v->click.run());
         return text;
     }
+    private static boolean add(String action) { return "+".equals(action); }
     private LinearLayout section(LinearLayout parent,String title,String actionLabel,Runnable clicked) {
-        LinearLayout panel=column(); panel.setPadding(dp(Md.PAD),dp(4),dp(Md.PAD),dp(10)); card(panel);
+        LinearLayout panel=column(); panel.setPadding(dp(Md.PAD),dp(4),dp(add(actionLabel)?4:Md.PAD),dp(10)); card(panel);
         LinearLayout heading=row();
-        heading.addView(icon(label(title,Type.TITLE,WHITE,semibold),sectionIcon(title),CYAN),new LayoutParams(0,dp(32),1));
+        heading.addView(icon(label(title,Type.TITLE,WHITE,semibold),sectionIcon(title),CYAN),new LayoutParams(0,dp(48),1));
         if(clicked!=null) {
             TextView button=action(actionLabel,clicked);
-            boolean add=actionLabel.equals("+");
+            boolean add=add(actionLabel);
             button.setContentDescription(add?"Add to "+title:title+" "+actionLabel);
             if(add) { button.setTextSize(Type.TITLE); button.setPadding(0,0,0,0); button.setBackgroundTintList(ColorStateList.valueOf(Md.CONTAINER_HIGHEST)); }
             // As far from the card's side as everything else in it.
-            LayoutParams place=new LayoutParams(add?dp(32):-2,dp(28)); place.setMargins(dp(4),0,0,0);
+            LayoutParams place=new LayoutParams(add?dp(48):-2,dp(48)); place.setMargins(dp(4),0,0,0);
             heading.addView(button,place);
         }
 

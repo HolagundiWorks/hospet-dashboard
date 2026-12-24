@@ -4,7 +4,7 @@
 
 Your day, by the sky.
 
-A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface follows Material 3 dark: Google Sans Flex, flat surfaces in Carbon's Gray 100 colours, 4dp corners and Material icons, built with Material Components for Android (Material 3). It displays local time, weather including forecast daily high and low, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
+A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface follows the AORMS Universal Design Standard: Material controls in Carbon's colours, IBM Plex type, square corners, and a light and a dark theme. [docs/design-standard.md](docs/design-standard.md) says how, and lists the exceptions. It displays local time, weather including forecast daily high and low, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
 
 **ARTO** has the same tools as an ordinary app for an upright phone. See [ARTO](#arto).
 
@@ -134,7 +134,7 @@ The timer ring is blue for focus and green for breaks. The settings icon opens d
 - [D3-Celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn supplies the J2000 constellation line catalog. Its license is included in `assets/D3-Celestial-LICENSE.txt`.
 - [adsb.lol](https://www.adsb.lol/docs/open-data/api) supplies reported aircraft positions under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) data license. Coverage varies by receiver availability. The dashboard is intended for ambient viewing.
 - [Vosk](https://github.com/alphacep/vosk-api) (Apache 2.0) and [JNA](https://github.com/java-native-access/jna) (Apache 2.0 or LGPL 2.1) turn speech into words.
-- [Material Symbols](https://github.com/google/material-design-icons) icons (Apache 2.0) and [Google Sans Flex](assets/GoogleSansFlex-LICENSE.txt). Unused earlier fonts, such as IBM Plex, and Carbon licenses remain in `assets/`.
+- [Material Symbols](https://github.com/google/material-design-icons) icons (Apache 2.0), [Carbon icons](assets/Carbon-Icons-LICENSE.txt) (Apache 2.0), and [IBM Plex Sans](assets/IBMPlexSans-LICENSE.txt) and [IBM Plex Mono](assets/IBMPlexMono-LICENSE.txt) (SIL Open Font License). Unused earlier fonts remain in `assets/`.
 
 ## Calculation checks
 

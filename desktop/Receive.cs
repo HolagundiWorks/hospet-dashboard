@@ -66,7 +66,7 @@ sealed class Screen {
     public Screen() {
         using (Stream xaml = Assembly.GetExecutingAssembly().GetManifestResourceStream("ReceiveWindow.xaml")) Window = (Window)XamlReader.Load(xaml);
         string folder = AppDomain.CurrentDomain.BaseDirectory;
-        if (File.Exists(Path.Combine(folder, "GoogleSansFlex.ttf"))) Window.FontFamily = new FontFamily(new Uri(folder), "./#Google Sans Flex, Segoe UI");
+        if (File.Exists(Path.Combine(folder, "IBMPlexSans.ttf"))) Window.FontFamily = new FontFamily(new Uri(folder), "./#IBM Plex Sans, Segoe UI");
         using (Stream icon = Assembly.GetExecutingAssembly().GetManifestResourceStream("arlu.ico"))
             Window.Icon = BitmapFrame.Create(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         heading = Find<TextBlock>("Heading"); detail = Find<TextBlock>("Detail");
@@ -129,7 +129,7 @@ sealed class Screen {
         On(delegate {
             Say("Received", Path.GetFileName(path) + " is in Downloads.");
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-            var show = new Button { Content = "Show in folder", Height = 34, Padding = new Thickness(14, 0, 14, 0) };
+            var show = new Button { Content = "Show in folder", Height = 40, Padding = new Thickness(14, 0, 14, 0) };
             show.Click += delegate { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + path + "\""); };
             DockPanel.SetDock(show, Dock.Right); row.Children.Add(show);
             row.Children.Add(new TextBlock { Text = Path.GetFileName(path) + "  ·  " + Size(item.Size) + "  ·  " + DateTime.Now.ToString("h:mm tt"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });

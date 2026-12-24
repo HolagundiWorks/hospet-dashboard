@@ -53,9 +53,9 @@ abstract class SuiteActivity extends AppCompatActivity {
         }
     };
 
+    @Override public void onConfigurationChanged(android.content.res.Configuration now) { super.onConfigurationChanged(now); Look.follow(this); }
     @Override protected void onCreate(Bundle state) {
-        super.onCreate(state);
-        Md.init(this);
+        Look.before(this); super.onCreate(state); Md.init(this); Look.apply(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if(android.os.Build.VERSION.SDK_INT>=27) setShowWhenLocked(true);
         LinearLayout screen=new LinearLayout(this); screen.setOrientation(LinearLayout.VERTICAL); screen.setBackgroundColor(Md.SURFACE);
@@ -69,9 +69,11 @@ abstract class SuiteActivity extends AppCompatActivity {
         battery=label(Md.ON_SURFACE,500);
         LinearLayout.LayoutParams last=new LinearLayout.LayoutParams(-2,-1); last.setMargins(dp(16),0,dp(6),0);
         bar.addView(battery,last);
+        ImageView look=new ImageView(this); look.setImageDrawable(getDrawable(getResources().getIdentifier("carbon_settings","drawable",getPackageName()))); look.setColorFilter(Md.ON_SURFACE); look.setPadding(dp(12),dp(12),dp(12),dp(12)); look.setContentDescription("Theme"); look.setTooltipText("Theme");
+        look.setOnClickListener(view->{ android.app.Dialog[] page={null}; LinearLayout choice=Popup.theme(this,()->page[0].dismiss()); choice.setMinimumHeight(dp(48)); page[0]=Popup.show(this,"Theme",choice,420,Popup.close("Close")); }); bar.addView(look,new LinearLayout.LayoutParams(dp(48),-1));
         ImageView home=new ImageView(this);
         home.setImageDrawable(getDrawable(getResources().getIdentifier("carbon_home","drawable",getPackageName())));
-        home.setColorFilter(Md.PRIMARY); home.setPadding(dp(10),dp(10),dp(10),dp(10)); home.setContentDescription("Back to the home screen");
+        home.setColorFilter(Md.PRIMARY); home.setPadding(dp(12),dp(12),dp(12),dp(12)); home.setContentDescription("Back to the home screen");
         home.setOnClickListener(view->moveTaskToBack(true));
         bar.addView(home,new LinearLayout.LayoutParams(dp(48),-1));
         LinearLayout.LayoutParams top=new LinearLayout.LayoutParams(-1,dp(Md.BAR));
@@ -107,7 +109,7 @@ abstract class SuiteActivity extends AppCompatActivity {
     @Override public void onBackPressed() { moveTaskToBack(true); }
 
     @Override public void onWindowFocusChanged(boolean focused) {
-        super.onWindowFocusChanged(focused);
+        super.onWindowFocusChanged(focused); Look.follow(this);
         if(focused) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
             |View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }

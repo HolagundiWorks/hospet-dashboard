@@ -17,7 +17,7 @@ import java.util.Locale;
 
 /** The full-screen animated guide for one breathing exercise. */
 final class BreathingSession extends View {
-    private static final int WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, MUTED=Md.OUTLINE, BORDER=Md.OUTLINE_VARIANT;
+    private final int WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, MUTED=Md.OUTLINE, BORDER=Md.OUTLINE_VARIANT;
     private static final long LEAD_IN=10_000;
 
     private final BreathingPattern pattern;
