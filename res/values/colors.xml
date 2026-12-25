@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from tokens.json by scripts/Export-DesignTokens.ps1. Do not edit. -->
 <resources>
     <color name="background">#FFFFFF</color>
     <color name="layer">#F4F4F4</color>

@@ -132,10 +132,6 @@ final class CalculatorView extends LinearLayout {
         return Md.font(weight);
     }
     private int dp(float value) { return Math.round(value*getResources().getDisplayMetrics().density); }
-    private GradientDrawable rounded(int color) {
-        GradientDrawable shape=new GradientDrawable(); shape.setColor(color); shape.setCornerRadius(dp(Md.CORNER));
-        return shape;
-    }
     private TextView label(String value,float size,int color,Typeface font) {
         TextView text=new TextView(getContext()); text.setText(value); text.setTextSize(size); text.setTextColor(color);
         text.setTypeface(font); text.setGravity(Gravity.CENTER_VERTICAL); text.setIncludeFontPadding(false);
