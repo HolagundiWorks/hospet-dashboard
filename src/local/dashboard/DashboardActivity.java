@@ -595,10 +595,10 @@ public final class DashboardActivity extends AppCompatActivity {
         private final Runnable nextFrame=() -> super.invalidate();
         private final GlassDashboardTheme glass=new GlassDashboardTheme();
         private final Paint moonPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        private final Typeface regular = plex(400);
-        private final Typeface medium = plex(500);
-        private final Typeface semibold = plex(600);
-        private final Typeface bold = plex(700);
+        private final Typeface regular = noto(400);
+        private final Typeface medium = noto(500);
+        private final Typeface semibold = noto(600);
+        private final Typeface bold = noto(700);
         private final Typeface mono = Md.font(400);
         private final Map<String, Drawable> icons = new HashMap<>();
         private final RectF alertHit = new RectF(326, 109, 615, 375);
@@ -622,7 +622,7 @@ public final class DashboardActivity extends AppCompatActivity {
             setFocusable(true);
         }
 
-        private Typeface plex(int weight) {
+        private Typeface noto(int weight) {
             return Md.font(weight);
         }
 
