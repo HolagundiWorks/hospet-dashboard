@@ -7,7 +7,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.time.Instant;
+
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -15,25 +15,25 @@ import java.util.Locale;
 /** The one title bar, above every screen: logo and screen name, the day in a line or a reminder, then date, time and battery. */
 final class TitleBar extends LinearLayout {
     private static final DateTimeFormatter EVENT=DateTimeFormatter.ofPattern("EEE, dd MMM · h:mm a",Locale.ENGLISH);
-    private final PersonalData data;
+
     private final TextView title,briefing,prompt,clock,battery;
     private boolean summary;
 
     /**
-     * @param plan     opens Plan, when the day's line is tapped
+
      * @param changed  runs after a reminder was answered
      */
-    TitleBar(Context context,Runnable plan,Runnable changed) {
+    TitleBar(Context context,Runnable changed) {
         super(context);
-        data=new PersonalData(context);
+
         setGravity(Gravity.CENTER_VERTICAL); setPadding(dp(Md.PAD),0,dp(Md.PAD),0);
-        setBackground(Md.shape(context,Md.CONTAINER));
+
         title=label(Type.HEADER,Md.ON_SURFACE,600); Brand.title(title);
         addView(title,new LayoutParams(-2,-1));
         FrameLayout middle=new FrameLayout(context);
         briefing=label(Type.BODY,Md.ON_SURFACE_VARIANT,400);
         briefing.setEllipsize(TextUtils.TruncateAt.END);
-        briefing.setOnClickListener(v->plan.run());
+
         middle.addView(briefing,new FrameLayout.LayoutParams(-1,-1));
         prompt=label(Type.HEADER,Md.PRIMARY,600); prompt.setGravity(Gravity.CENTER);
         prompt.setOnClickListener(v->{
@@ -67,18 +67,11 @@ final class TitleBar extends LinearLayout {
     }
 
     private String day(ZonedDateTime now) {
-        int tasks=0;
-        for(PersonalData.Entry task:data.tasks()) if(!data.done(task.id)) tasks++;
-        String next=null;
-        for(PersonalData.Entry entry:data.appointments()) if(entry.time>=System.currentTimeMillis()) {
-            next=entry.text+" · "+EVENT.format(Instant.ofEpochMilli(entry.time).atZone(PersonalData.HOSPET)); break;
-        }
-        return Briefing.compose(now.getHour(),next,tasks,
-            HydrationReminder.glassesToday(getContext()),DashboardSettings.hydrationGoal(DashboardSettings.store(getContext())));
+        return Briefing.compose(now.getHour(),HydrationReminder.glassesToday(getContext()),DashboardSettings.hydrationGoal(DashboardSettings.store(getContext())));
     }
 
     private TextView label(float size,int color,int weight) {
-        TextView text=new TextView(getContext()); text.setTextSize(size); text.setTextColor(color); text.setTypeface(Md.font(weight));
+        TextView text=new TextView(getContext()); text.setTextSize(size); text.setTextColor(color); Md.face(text,weight);
         text.setGravity(Gravity.CENTER_VERTICAL); text.setIncludeFontPadding(false); text.setSingleLine(true);
         return text;
     }

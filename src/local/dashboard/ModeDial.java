@@ -75,10 +75,11 @@ final class ModeDial extends View {
     @Override public boolean onTouchEvent(MotionEvent event) {
         if(event.getActionMasked()==MotionEvent.ACTION_DOWN) {
             downX=event.getX(); downY=event.getY();
-            getParent().requestDisallowInterceptTouchEvent(true);
+        } else if(event.getActionMasked()==MotionEvent.ACTION_MOVE) {
+            // Sideways it turns the dial; up or down it moves the page.
+            if(Math.abs(event.getX()-downX)>ViewConfiguration.get(getContext()).getScaledTouchSlop()) getParent().requestDisallowInterceptTouchEvent(true);
         } else if(event.getActionMasked()==MotionEvent.ACTION_UP) {
-            float dx=event.getX()-downX,dy=event.getY()-downY;
-            float along=Math.abs(dx)>Math.abs(dy)?dx:dy;
+            float along=event.getX()-downX;
             if(Math.abs(along)>ViewConfiguration.get(getContext()).getScaledTouchSlop()*2) {
                 select(selected+(along<0?1:-1));
                 performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);

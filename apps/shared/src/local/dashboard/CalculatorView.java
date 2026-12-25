@@ -23,7 +23,7 @@ final class CalculatorView extends LinearLayout {
     /** The result and the input panels are equally tall, so the tape and the keys start level. */
     private static final int TOP=108;
     private final int BLACK=Md.SURFACE, WHITE=Md.ON_SURFACE, SECONDARY=Md.ON_SURFACE_VARIANT, MUTED=Md.OUTLINE;
-    private final int PANEL=Md.CONTAINER, DIGIT=Md.CONTAINER_HIGH, FUNCTION=Md.SECONDARY_CONTAINER, BORDER=Md.OUTLINE_VARIANT;
+    private final int PANEL=Md.CONTAINER, DIGIT=Md.CONTAINER_HIGH, FUNCTION=Md.KEY, BORDER=Md.OUTLINE_VARIANT;
     private final int LINK=Md.PRIMARY, OPERATOR_TEXT=Md.ON_SURFACE, UNIT=Md.TERTIARY_CONTAINER, EQUALS=Md.action;
     private final int CLEAR_TEXT=Md.ERROR;
     private static final String OPERATORS="÷×−+";
@@ -40,16 +40,16 @@ final class CalculatorView extends LinearLayout {
         super(context);
         boolean upright=Md.upright(context);
         regular=face(400); medium=face(500); semibold=face(600);
-        mono=Md.mono(400);
+        mono=Md.font(400);
         data=TapeProvider.store(context);
-        setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.GAP-2),dp(Md.MARGIN-2),dp(Md.MARGIN-2));
+        setBackgroundColor(BLACK); setPadding(dp(Md.MARGIN),dp(Md.GAP-2),dp(Md.MARGIN-2),dp(Md.below>0?Md.below:Md.MARGIN-2));
 
         // Left: the result over the tape. Right: what is being typed over the keys.
         LinearLayout left=column(),right=column();
-        LinearLayout result=column(); result.setPadding(dp(Md.PAD),dp(8),dp(Md.PAD),dp(8)); result.setBackground(rounded(PANEL));
+        LinearLayout result=column(); result.setPadding(dp(Md.PAD),dp(8),dp(Md.PAD),dp(8));
         kind=label("",Type.CAPTION,MUTED,semibold);
         result.addView(kind,new LayoutParams(-1,dp(20)));
-        metricResult=label("",Type.HEADLINE,WHITE,Md.mono(600)); imperialResult=label("",Type.HEADLINE,WHITE,Md.mono(600));
+        metricResult=label("",Type.HEADLINE,WHITE,Md.font(600,Type.HEADLINE)); imperialResult=label("",Type.HEADLINE,WHITE,Md.font(600,Type.HEADLINE));
         for(TextView line:new TextView[]{metricResult,imperialResult}) {
             line.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL); fit(line,(int)Type.HEADLINE);
             line.setOnClickListener(v->copy(line));
@@ -59,16 +59,16 @@ final class CalculatorView extends LinearLayout {
         result.addView(imperialResult,new LayoutParams(-1,0,1));
         left.addView(result,new LayoutParams(-1,dp(TOP)));
 
-        LinearLayout record=column(); record.setPadding(dp(Md.PAD),dp(4),dp(Md.PAD),dp(4)); record.setBackground(rounded(PANEL));
+        LinearLayout record=column(); record.setPadding(dp(Md.PAD),dp(4),dp(Md.PAD),dp(4));
         LinearLayout heading=new LinearLayout(context);
         heading.addView(label("Tape",Type.TITLE,WHITE,semibold),new LayoutParams(0,-1,1));
         MaterialButton clear=Md.button(context,0,LINK); clearTape=clear;
-        clear.setText("Clear tape"); clear.setTextSize(Type.BODY); clear.setTypeface(medium); clear.setPadding(dp(8),0,0,0);
+        clear.setContentDescription("Clear the tape"); clear.setTooltipText("Clear the tape"); clear.setTextSize(Type.BODY); clear.setTypeface(medium); clear.setPadding(0,0,0,0);
         android.graphics.drawable.Drawable trash=context.getDrawable(getResources().getIdentifier("ic_trash","drawable",context.getPackageName())).mutate();
-        clear.setIcon(trash); clear.setIconTint(ColorStateList.valueOf(LINK)); clear.setIconSize(dp(15)); clear.setIconPadding(dp(6));
+        clear.setIcon(trash); clear.setIconTint(ColorStateList.valueOf(LINK)); clear.setIconSize(dp(Md.ICON)); clear.setIconPadding(0);
         clear.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
         clearTape.setOnClickListener(v->confirmClear());
-        LayoutParams clearSize=new LayoutParams(-2,-1); clearSize.setMargins(dp(8),0,0,0);
+        LayoutParams clearSize=new LayoutParams(dp(Md.TOUCH),-1); clearSize.setMargins(0,0,-dp(Md.EDGE),0);
         heading.addView(clearTape,clearSize);
         record.addView(heading,new LayoutParams(-1,dp(32)));
         tape=column();
@@ -80,16 +80,16 @@ final class CalculatorView extends LinearLayout {
         // Keys stand 2dp inside their frames; the cards line up with what is seen of them.
         if(upright) {
             // What is typed stands under its result, as on paper, and the tape has the room that is left over the keys.
-            setOrientation(VERTICAL); LinearLayout input=column(); entry=right("",Type.DISPLAY,WHITE,mono); entry.setMaxLines(2); shrink(entry,(int)Type.DISPLAY); input.setPadding(dp(Md.PAD),dp(4),dp(Md.PAD),dp(4)); input.setBackground(rounded(PANEL)); input.addView(entry,new LayoutParams(-1,-1));
+            setOrientation(VERTICAL); LinearLayout input=column(); entry=right("",Type.DISPLAY,WHITE,mono); entry.setMaxLines(2); shrink(entry,(int)Type.DISPLAY); input.setPadding(dp(Md.PAD),dp(4),dp(Md.PAD),dp(4)); input.addView(rule(),new LayoutParams(-1,dp(1))); input.addView(entry,new LayoutParams(-1,0,1)); input.addView(rule(),new LayoutParams(-1,dp(1)));
             LayoutParams inputSize=new LayoutParams(-1,dp(64)); inputSize.setMargins(0,dp(Md.GAP),0,0); left.addView(input,1,inputSize); LayoutParams top=new LayoutParams(-1,0,1); top.setMargins(0,0,dp(2),dp(Md.GAP-2)); addView(left,top);
-            LinearLayout keys=column(); for(String[] four:new String[][]{{"ft","in","(",")"},{"C","⌫","÷","×"},{"7","8","9","−"},{"4","5","6","+"}}) { LinearLayout line=new LinearLayout(context); for(String name:four) line.addView(Md.framed(key(name)),new LayoutParams(0,-1,1)); keys.addView(line,new LayoutParams(-1,0,1)); }
+            LinearLayout keys=column(); for(String[] four:new String[][]{{"(",")","ft","in"},{"C","⌫","÷","×"},{"7","8","9","−"},{"4","5","6","+"}}) { LinearLayout line=new LinearLayout(context); for(String name:four) line.addView(Md.framed(key(name)),new LayoutParams(0,-1,1)); keys.addView(line,new LayoutParams(-1,0,1)); }
             LinearLayout last=new LinearLayout(context),digits=column(); for(String[] three:new String[][]{{"1","2","3"},{"0","."}}) { LinearLayout line=new LinearLayout(context); for(String name:three) line.addView(Md.framed(key(name)),new LayoutParams(0,-1,name.equals("0")?2:1)); digits.addView(line,new LayoutParams(-1,0,1)); }
-            last.addView(digits,new LayoutParams(0,-1,3)); last.addView(Md.framed(key("=")),new LayoutParams(0,-1,1)); keys.addView(last,new LayoutParams(-1,0,2)); addView(keys,new LayoutParams(-1,Math.min(dp(330),getResources().getDisplayMetrics().heightPixels*46/100))); show(); return;
+            last.addView(digits,new LayoutParams(0,-1,3)); last.addView(Md.framed(key("=")),new LayoutParams(0,-1,1)); keys.addView(last,new LayoutParams(-1,0,2)); addView(keys,new LayoutParams(-1,Math.min(dp(328),getResources().getDisplayMetrics().heightPixels*46/100))); show(); return;
         }
         LayoutParams leftSize=new LayoutParams(0,-1,11); leftSize.setMargins(0,dp(2),dp(Md.GAP-2),dp(2));
         addView(left,leftSize);
 
-        LinearLayout input=column(); input.setPadding(dp(Md.PAD),dp(8),dp(Md.PAD),dp(8)); input.setBackground(rounded(PANEL));
+        LinearLayout input=column(); input.setPadding(dp(Md.PAD),dp(8),dp(Md.PAD),dp(8));
         entry=right("",Type.DISPLAY,WHITE,mono);
         // A long expression wraps and shrinks inside its box.
         entry.setMaxLines(3); shrink(entry,(int)Type.DISPLAY);
@@ -106,7 +106,7 @@ final class CalculatorView extends LinearLayout {
         }
         pad.addView(digits,new LayoutParams(0,-1,3));
         LinearLayout pairs=column();
-        for(String[] pair:new String[][]{{"ft","in"},{"(",")"},{"÷","×"},{"−","+"}}) {
+        for(String[] pair:new String[][]{{"(",")"},{"ft","in"},{"÷","×"},{"−","+"}}) {
             LinearLayout row=new LinearLayout(context);
             for(String name:pair) row.addView(Md.framed(key(name)),new LayoutParams(0,-1,1));
             pairs.addView(row,new LayoutParams(-1,0,1));
@@ -196,7 +196,7 @@ final class CalculatorView extends LinearLayout {
     private void copy(TextView result) {
         if(result.getText().length()==0 || expression.length()==0) return;
         ClipboardManager clipboard=(ClipboardManager)getContext().getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("Archi Calc",result.getText()));
+        clipboard.setPrimaryClip(ClipData.newPlainText(App.NAME,result.getText()));
         Md.toast(this,"Copied "+result.getText());
     }
 
@@ -236,12 +236,12 @@ final class CalculatorView extends LinearLayout {
         for(String line:data.getString("history","").split("\n")) {
             if(line.isEmpty()) continue;
             String[] parts=line.split("  =  ",2);
-            LinearLayout item=column(); item.setPadding(0,dp(5),0,dp(5));
+            LinearLayout item=column(); item.setPadding(0,dp(4),0,dp(4));
             TextView line0=right(parts[0],Type.HEADLINE,MUTED,mono); fit(line0,(int)Type.HEADLINE); line0.setMaxLines(2);
-            item.addView(line0,new LayoutParams(-1,dp(30)));
+            item.addView(line0,new LayoutParams(-1,dp(28)));
             if(parts.length>1) {
-                TextView line1=right(parts[1],Type.HEADLINE,WHITE,Md.mono(600)); fit(line1,(int)Type.HEADLINE);
-                item.addView(line1,new LayoutParams(-1,dp(30)));
+                TextView line1=right(parts[1],Type.HEADLINE,WHITE,Md.font(600,Type.HEADLINE)); fit(line1,(int)Type.HEADLINE);
+                item.addView(line1,new LayoutParams(-1,dp(28)));
             }
             item.setOnClickListener(v->{ expression.setLength(0); expression.append(parts[0]); show(); });
             tape.addView(item,0,new LayoutParams(-1,-2));

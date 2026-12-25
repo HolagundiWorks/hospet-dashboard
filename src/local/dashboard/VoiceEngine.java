@@ -36,11 +36,7 @@ final class VoiceEngine {
     enum Mode {
         OFF,
         /** One sentence, read as a command. */
-        COMMAND,
-        /** One sentence, taken as it is. */
-        SENTENCE,
-        /** Any number of sentences until `finish`. */
-        DICTATION
+        COMMAND
     }
 
     /** Called on the main thread. */
@@ -49,7 +45,7 @@ final class VoiceEngine {
         void listening();
         /** The words so far, which may still change. */
         void hearing(String words);
-        /** The end of what was said: empty if nothing was. `command` is only looked for in COMMAND. */
+        /** The end of what was said: empty if nothing was. */
         void heard(String words,VoiceCommand command);
         void failed(String reason);
     }
@@ -58,7 +54,7 @@ final class VoiceEngine {
     private static final int CHUNK=RATE/10;
     private static final String MODEL="vosk-model-small-en-in-0.4";
     // Tenths of a second: silence before giving up, and before the end of a dictation.
-    private static final int PATIENCE=70, LONG_PATIENCE=300;
+    private static final int PATIENCE=70;
     private static Model model;
 
     private final Context context;
@@ -67,7 +63,7 @@ final class VoiceEngine {
     private final Object change=new Object();
     private Thread worker;
     private Mode mode=Mode.OFF;
-    private boolean finish,closed;
+    private boolean closed;
     /** Counts the calls to `listen`, so that a result from before the last one is dropped. */
     private int turn;
 
@@ -77,7 +73,7 @@ final class VoiceEngine {
     void listen(Mode wanted) {
         synchronized(change) {
             if(closed || wanted==Mode.OFF && mode==Mode.OFF) return;
-            mode=wanted; finish=false; turn++;
+            mode=wanted; turn++;
             if(worker==null) { worker=new Thread(this::work,"voice"); worker.start(); }
             change.notifyAll();
         }
@@ -85,8 +81,6 @@ final class VoiceEngine {
 
     Mode mode() { synchronized(change) { return mode; } }
 
-    /** Ends a dictation; its words come through `heard`. */
-    void finish() { synchronized(change) { finish=true; } }
 
     void close() { synchronized(change) { closed=true; mode=Mode.OFF; turn++; change.notifyAll(); } }
 
@@ -100,7 +94,7 @@ final class VoiceEngine {
         int current=0;
         try {
             while(true) {
-                Mode wanted; int now; boolean ending;
+                int now;
                 synchronized(change) {
                     if(mode==Mode.OFF && !closed) {
                         if(session!=null) { session.close(); session=null; }
@@ -109,13 +103,13 @@ final class VoiceEngine {
                         continue;
                     }
                     if(closed) return;
-                    wanted=mode; now=turn; ending=finish;
+                    now=turn;
                 }
                 try {
                     if(session==null || now!=current) {
                         if(session!=null) session.close();
                         session=null; current=now;
-                        session=new Session(model(context),wanted,now);
+                        session=new Session(model(context),now);
                         if(microphone==null) microphone=open();
                         tell(now,listener::listening);
                     }
@@ -123,7 +117,6 @@ final class VoiceEngine {
                     int count=microphone.read(sound,0,CHUNK);
                     if(count<0) throw new IOException("Microphone error "+count);
                     session.hear(sound,count);
-                    if(ending) session.end();
                 } catch(IOException | JSONException | RuntimeException | LinkageError error) {
                     Log.w("Voice","Stopped listening",error);
                     if(session!=null) session.close();
@@ -185,68 +178,47 @@ final class VoiceEngine {
     final class Session {
         private final Model model;
         private final int turn;
-        private final Mode mode;
         private Recognizer recognizer;
         private int quiet;
-        private String before="";
-        /** The last sentence word by word, with times. */
-        private JSONArray free;
-        // For COMMAND: the sentence so far, to go over again if it makes no sense as free speech.
+        // The sentence so far, to go over again if it makes no sense as free speech.
         private final ByteArrayOutputStream sentence=new ByteArrayOutputStream();
 
-        Session(Model model,Mode mode,int turn) throws IOException {
-            this.model=model; this.turn=turn; this.mode=mode;
+        Session(Model model,int turn) throws IOException {
+            this.model=model; this.turn=turn;
             recognizer=new Recognizer(model,RATE);
             recognizer.setWords(true);
             // A pause for thought in the middle of a sentence should not end it.
-            recognizer.setEndpointerDelays(5,mode==Mode.DICTATION?1.2f:.9f,30);
+            recognizer.setEndpointerDelays(5,.9f,30);
         }
 
         void close() { if(recognizer!=null) { recognizer.close(); recognizer=null; } }
 
         void hear(short[] sound,int count) throws IOException, JSONException {
             if(recognizer==null || count==0) return;
-            if(mode==Mode.COMMAND) keep(sound,count);
+            keep(sound,count);
             boolean ended=recognizer.acceptWaveForm(sound,count);
             String result=ended?recognizer.getResult():recognizer.getPartialResult();
             String words=text(result,ended?"text":"partial");
-            if(ended) free=new JSONObject(result).optJSONArray("result");
             quiet=words.isEmpty()?quiet+1:0;
-            if(mode==Mode.DICTATION) {
-                String all=join(before,words);
-                if(ended) before=all;
-                if(quiet>=LONG_PATIENCE) { end(); return; }
-                if(!words.isEmpty()) tell(turn,()->listener.hearing(all));
-                return;
-            }
             if(ended && !words.isEmpty()) answer(words);
             else if(quiet>=PATIENCE) answer("");
             else if(!words.isEmpty()) { String shown=VoiceCommand.clean(words); tell(turn,()->listener.hearing(shown)); }
         }
 
-        /** Stops now with whatever has been said. */
-        void end() throws IOException, JSONException {
-            if(recognizer==null) return;
-            answer(join(before,text(recognizer.getFinalResult(),"text")));
-        }
-
         private void answer(String words) throws IOException, JSONException {
             VoiceCommand command=null;
-            if(mode==Mode.COMMAND && !words.isEmpty()) {
+            if(!words.isEmpty()) {
                 command=VoiceCommand.parse(words);
                 if(command==null) command=again();
             }
             close();
             synchronized(change) { if(VoiceEngine.this.turn==turn) VoiceEngine.this.mode=Mode.OFF; }
             VoiceCommand found=command;
-            String said=mode==Mode.COMMAND?VoiceCommand.clean(words):words;
+            String said=VoiceCommand.clean(words);
             tell(turn,()->listener.heard(said,found));
         }
 
-        /**
-         * Hears the same sound once more, this time expecting only commands. If it opens with one that carries words,
-         * those are what free speech made of the rest.
-         */
+        /** Hears the same sound once more, this time expecting only commands. */
         private VoiceCommand again() throws IOException, JSONException {
             // Single words, not whole phrases: with the long list of phrases the library crashed about once in 25 times.
             try(Recognizer strict=new Recognizer(model,RATE,grammar(VoiceCommand.vocabulary()))) {
@@ -261,27 +233,13 @@ final class VoiceEngine {
                 if(heard==null) return null;
                 // An unknown word, or a doubtful one, means that something else was said there.
                 StringBuilder known=new StringBuilder();
-                VoiceCommand opened=null;
                 for(int i=0;i<heard.length();i++) {
                     JSONObject word=heard.getJSONObject(i);
-                    if(word.getString("word").equals("[unk]") || word.optDouble("conf",1)<.4) return opened;
+                    if(word.getString("word").equals("[unk]") || word.optDouble("conf",1)<.4) return null;
                     known.append(known.length()==0?"":" ").append(word.getString("word"));
-                    String so=VoiceCommand.clean(known.toString());
-                    if(VoiceCommand.openings().contains(so)) opened=VoiceCommand.parse(so+" "+after(word.getDouble("end")));
                 }
-                VoiceCommand whole=VoiceCommand.parse(known.toString());
-                return whole!=null && !whole.act.takesWords()?whole:opened;
+                return VoiceCommand.parse(known.toString());
             }
-        }
-
-        /** The free words said after this moment. */
-        private String after(double time) throws JSONException {
-            StringBuilder rest=new StringBuilder();
-            if(free!=null) for(int i=0;i<free.length();i++) {
-                JSONObject word=free.getJSONObject(i);
-                if((word.getDouble("start")+word.getDouble("end"))/2>time) rest.append(word.getString("word")).append(' ');
-            }
-            return rest.toString().trim();
         }
 
         private void keep(short[] sound,int count) {
@@ -294,7 +252,4 @@ final class VoiceEngine {
 
     private static String grammar(List<String> phrases) { return new JSONArray(phrases).put("[unk]").toString(); }
     private static String text(String json,String key) throws JSONException { return new JSONObject(json).optString(key).trim(); }
-    private static String join(String before,String words) {
-        return words.isEmpty()?before:before.isEmpty()?VoiceCommand.sentence(words):before+". "+VoiceCommand.sentence(words);
-    }
 }
