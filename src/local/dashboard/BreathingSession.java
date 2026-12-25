@@ -37,7 +37,7 @@ final class BreathingSession extends View {
         float density=activity.getResources().getDisplayMetrics().density;
         TextView close=Md.button(activity,Md.SECONDARY_CONTAINER,Md.ON_SECONDARY_CONTAINER);
         close.setText("Close"); close.setTextSize(Type.HEADER);
-        close.setTypeface(Md.font(500));
+        Md.face(close,500);
         close.setOnClickListener(v->dialog.dismiss());
         int edge=Math.round(Md.MARGIN*density);
         FrameLayout.LayoutParams corner=new FrameLayout.LayoutParams(Math.round(76*density),Math.round(40*density),Gravity.TOP|Gravity.RIGHT);

@@ -2,11 +2,12 @@ package local.dashboard;
 
 import android.view.View;
 
-/** Archi Calc as an app of its own. */
+/** ACAL, the calculator as an app of its own. */
 public final class CalculatorActivity extends SuiteActivity {
     private CalculatorView calculator;
 
-    @Override String title() { return "ARCHI CALC"; }
+    @Override String title() { return "CALCULATOR"; }
+    @Override void about() { Maker.about(this,App.NAME,Brand.logo(this,44),App.MOTTO,"https://github.com/HolagundiWorks/hospet-dashboard",""); }
     @Override View content() { return calculator=new CalculatorView(this); }
 
     // What is typed stays when the screen is built again in another theme.

@@ -32,10 +32,12 @@ abstract class SuiteActivity extends AppCompatActivity {
 
     /** The name in the title bar. */
     abstract String title();
-    /** The mark in front of the name: ARLU's logo, unless the app has a brand of its own. */
+    /** The mark in front of the name: the logo of the app. */
     void mark(TextView title) { Brand.title(title); }
     /** What fills the bar between the name and the clock, or null. */
     View middle() { return null; }
+    /** Version and developer. */
+    abstract void about();
     /** What stands under the title bar. */
     abstract View content();
 
@@ -60,22 +62,22 @@ abstract class SuiteActivity extends AppCompatActivity {
         if(android.os.Build.VERSION.SDK_INT>=27) setShowWhenLocked(true);
         LinearLayout screen=new LinearLayout(this); screen.setOrientation(LinearLayout.VERTICAL); screen.setBackgroundColor(Md.SURFACE);
         LinearLayout bar=new LinearLayout(this); bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(Md.PAD),0,0,0); bar.setBackground(Md.shape(this,Md.CONTAINER));
+        bar.setPadding(dp(Md.PAD),0,0,0);
         TextView title=label(Md.ON_SURFACE,600); mark(title); title.setText(title());
         View middle=middle();
         bar.addView(title,middle==null?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-2,-1));
         if(middle!=null) bar.addView(middle,new LinearLayout.LayoutParams(0,-1,1));
         clock=label(Md.ON_SURFACE_VARIANT,500); bar.addView(clock,new LinearLayout.LayoutParams(-2,-1));
         battery=label(Md.ON_SURFACE,500);
-        LinearLayout.LayoutParams last=new LinearLayout.LayoutParams(-2,-1); last.setMargins(dp(16),0,dp(6),0);
+        LinearLayout.LayoutParams last=new LinearLayout.LayoutParams(-2,-1); last.setMargins(dp(16),0,dp(4),0);
         bar.addView(battery,last);
-        ImageView look=new ImageView(this); look.setImageDrawable(getDrawable(getResources().getIdentifier("carbon_settings","drawable",getPackageName()))); look.setColorFilter(Md.ON_SURFACE); look.setPadding(dp(12),dp(12),dp(12),dp(12)); look.setContentDescription("Theme"); look.setTooltipText("Theme");
-        look.setOnClickListener(view->{ android.app.Dialog[] page={null}; LinearLayout choice=Popup.theme(this,()->page[0].dismiss()); choice.setMinimumHeight(dp(48)); page[0]=Popup.show(this,"Theme",choice,420,Popup.close("Close")); }); bar.addView(look,new LinearLayout.LayoutParams(dp(48),-1));
+        ImageView look=new ImageView(this); look.setImageDrawable(getDrawable(getResources().getIdentifier("carbon_settings","drawable",getPackageName()))); look.setColorFilter(Md.ON_SURFACE); look.setPadding(dp(12),dp(12),dp(12),dp(12)); look.setContentDescription("Settings"); look.setTooltipText("Settings");
+        look.setOnClickListener(view->{ android.app.Dialog[] page={null}; LinearLayout choice=Popup.theme(this,()->page[0].dismiss()); choice.setMinimumHeight(dp(Md.TOUCH)); page[0]=Popup.show(this,"Settings",choice,420,Popup.run("About",Popup.TONAL,this::about),Popup.close("Done")); }); bar.addView(look,new LinearLayout.LayoutParams(dp(Md.TOUCH),-1));
         ImageView home=new ImageView(this);
         home.setImageDrawable(getDrawable(getResources().getIdentifier("carbon_home","drawable",getPackageName())));
         home.setColorFilter(Md.PRIMARY); home.setPadding(dp(12),dp(12),dp(12),dp(12)); home.setContentDescription("Back to the home screen");
         home.setOnClickListener(view->moveTaskToBack(true));
-        bar.addView(home,new LinearLayout.LayoutParams(dp(48),-1));
+        bar.addView(home,new LinearLayout.LayoutParams(dp(Md.TOUCH),-1));
         LinearLayout.LayoutParams top=new LinearLayout.LayoutParams(-1,dp(Md.BAR));
         top.setMargins(dp(Md.MARGIN),dp(Md.MARGIN),dp(Md.MARGIN),0);
         screen.addView(bar,top);
@@ -115,7 +117,7 @@ abstract class SuiteActivity extends AppCompatActivity {
     }
 
     private TextView label(int color,int weight) {
-        TextView text=new TextView(this); text.setTextSize(Type.HEADER); text.setTextColor(color); text.setTypeface(Md.font(weight));
+        TextView text=new TextView(this); text.setTextSize(Type.HEADER); text.setTextColor(color); Md.face(text,weight);
         text.setGravity(Gravity.CENTER_VERTICAL); text.setIncludeFontPadding(false); text.setSingleLine(true);
         return text;
     }

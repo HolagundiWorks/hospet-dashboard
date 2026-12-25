@@ -58,7 +58,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public final class DashboardActivity extends AppCompatActivity implements Host {
+public final class DashboardActivity extends AppCompatActivity {
     private static final ZoneId HOSPET = ZoneId.of("Asia/Kolkata");
     private static final String WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=15.26954&longitude=76.38710&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&hourly=wind_direction_10m,precipitation_probability&past_days=1&timezone=Asia%2FKolkata&forecast_days=2";
     private static final String AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=15.26954&longitude=76.38710&current=us_aqi,pm2_5&timezone=Asia%2FKolkata";
@@ -71,9 +71,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private DashboardView dashboard;
-    private PersonalDashboardView planScreen,healthScreen;
-    private NotesView notesScreen;
-    private SiteView siteScreen;
+    private HealthView healthScreen;
     private long lastBackup;
     private LauncherPanel launcherPanel;
     private Voice voice;
@@ -84,15 +82,10 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
     private ConstellationSky sky;
     private FlightTracker flights;
     private SharedPreferences cache, settings;
-    private TithiTransition.Result transition;
-    private String transitionDate="";
     private long brightnessMinute=Long.MIN_VALUE;
     private JSONObject weather;
     private JSONObject air;
-    private String[] panchanga;
-    private String panchangaDate = "";
-    private PanchangaEvents events;
-    private String eventsDate = "";
+    private Almanac almanac; private LocalDate almanacDay;
     private int battery = -1;
     private String charging = "Unknown";
     private long lastRefresh = 0;
@@ -131,21 +124,8 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         if (android.os.Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true);
         cache = getSharedPreferences("dashboard-data", MODE_PRIVATE);
         settings = DashboardSettings.store(this);
-        transitionDate=cache.getString("transition-date","");
-        transition=new TithiTransition.Result(cache.getInt("transition-number",0),cache.getLong("transition-end",0));
-        if(transitionDate.isEmpty()) try {
-            JSONObject seed=new JSONObject(asset("tithi-transition.json"));
-            transitionDate=seed.getString("date");
-            transition=new TithiTransition.Result(seed.getInt("number"),seed.getLong("endMillis"));
-        } catch(Exception ignored) { }
         weather = loadJson("weather", "weather.json");
         air = loadJson("air", "air.json");
-        String cachedPage = cache.getString("panchanga", asset("panchanga.html"));
-        String cachedDate = Matha.date(cachedPage);
-        panchanga = Matha.read(cachedPage, cachedDate);
-        panchangaDate = panchanga == null ? "" : cachedDate;
-        events = new PanchangaEvents(cache.getString("festival-page", asset("panchangadays.html")));
-        eventsDate = cache.getString("festival-date", "");
         moon = new MoonDisplay(this);
         sky = new ConstellationSky(this);
         dashboard = new DashboardView(this);
@@ -159,24 +139,18 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             }
         };
         home.addView(dashboard); home.addView(focus);
-        planScreen=new PersonalDashboardView(this,PersonalDashboardView.Page.PLAN);
-        healthScreen=new PersonalDashboardView(this,PersonalDashboardView.Page.HEALTH);
+        healthScreen=new HealthView(this);
         flights = new FlightTracker(this, dashboard::invalidate);
-        notesScreen=new NotesView(this);
-        siteScreen=new SiteView(this,()->pick(ratePicker));
-        if(Vault.lost(this)) handler.post(()->Popup.show(this,"This phone has lost its key",Popup.text(this,"Notes, plans and site measurements are kept encrypted, and the phone no longer has the key to them, as can happen when its security is reset. Restore them from the last backup in Downloads/ARLU, under Settings, Backup.",Type.TITLE,Md.ON_SURFACE),600,Popup.close("Close")));
-        launcherPanel = new LauncherPanel(this,home,planScreen,healthScreen,notesScreen,siteScreen,this::showDashboardSettings,()->voice.command());
+
+        if(Vault.lost(this)) handler.post(()->Popup.show(this,"This phone has lost its key",Popup.text(this,"What ARLU keeps encrypted cannot be read, as the phone no longer has the key to it, as can happen when its security is reset. Restore it from the last backup in Downloads/ARLU, under Settings, Backup.",Type.TITLE,Md.ON_SURFACE),600,Popup.close("Close")));
+        launcherPanel = new LauncherPanel(this,home,healthScreen,this::showDashboardSettings,()->voice.command());
         voice=new Voice(this,this::perform,()->microphone.launch(android.Manifest.permission.RECORD_AUDIO));
-        notesScreen.dictation(voice::dictate);
+
         setContentView(launcherPanel);
-        App.host=this;
         immersive();
-        // Not again when Android brings the screen back.
-        if(state==null) opened(getIntent());
     }
 
     @Override public void onConfigurationChanged(android.content.res.Configuration now) { super.onConfigurationChanged(now); Look.follow(this); }
-    @Override public void onRequestPermissionsResult(int request,String[] names,int[] results) { super.onRequestPermissionsResult(request,names,results); if(request==Site.ASK) siteScreen.answered(); }
 
     @Override protected void onResume() {
         super.onResume();
@@ -185,19 +159,11 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if(launcherPanel!=null && !opened(intent)) launcherPanel.showHome();
-    }
-    /** Takes a rate list that another app opened with ARLU or shared to it. False if there is none. */
-    private boolean opened(Intent intent) {
-        if((intent.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)!=0) return false;
-        android.net.Uri file=Intent.ACTION_VIEW.equals(intent.getAction())?intent.getData():Intent.ACTION_SEND.equals(intent.getAction())?intent.getParcelableExtra(Intent.EXTRA_STREAM):null;
-        if(file==null || !"content".equals(file.getScheme())) return false;
-        launcherPanel.show(LauncherPanel.SITE); siteScreen.receive(file);
-        return true;
+        if(launcherPanel!=null) launcherPanel.showHome();
     }
 
     @Override public void onBackPressed() {
-        if(launcherPanel!=null && !(notesScreen.isShown() && notesScreen.back()) && !(siteScreen.isShown() && siteScreen.back())) launcherPanel.showHome();
+        if(launcherPanel!=null) launcherPanel.showHome();
     }
 
     @Override protected void onStart() {
@@ -208,6 +174,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         HydrationReminder.schedule(this);
         WellnessReminder.schedule(this);
         ArchiCalcApp.handOver(this);
+        ArtoApp.handOver(this);
         backUp();
         updateBrightness(true);
         handler.post(tick);
@@ -225,19 +192,8 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         super.onStop();
     }
 
-    // For the PC's page; all of these on the main thread.
-
-    @Override public org.json.JSONObject day() throws org.json.JSONException {
-        if(System.currentTimeMillis()-lastRefresh>=REFRESH_MS) refresh();
-        return dashboard.day(ZonedDateTime.now(HOSPET));
-    }
-    @Override public android.graphics.Bitmap moon() { return moon.snapshot(Instant.now()).image; }
-    @Override public boolean free(String note) { return notesScreen.free(note); }
-    @Override public void noteChanged(String note) { notesScreen.changed(note); }
-    @Override public void planChanged() { planScreen.reload(); healthScreen.reload(); focus.update(); dashboard.invalidate(); }
-
     @Override protected void onDestroy() {
-        if(App.host==this) App.host=null;
+
         voice.close();
         executor.shutdownNow();
         flights.close();
@@ -284,8 +240,8 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         MaterialSwitch control=new MaterialSwitch(this); Md.style(control);
         control.setText(label);
         control.setTextColor(Md.ON_SURFACE);
-        control.setTextSize(Type.BODY); control.setTypeface(Md.font(400));
-        control.setPadding(0,dp(9),0,dp(9));
+        control.setTextSize(Type.BODY); Md.face(control,400);
+        control.setPadding(0,dp(8),0,dp(8));
         control.setChecked(settings.getBoolean(key,true));
         control.setOnCheckedChangeListener((button,checked)->{
             settings.edit().putBoolean(key,checked).apply();
@@ -297,7 +253,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
     /** A slider keeps room at its ends for the handle's halo; this lines its track up with the text around it. */
     private android.widget.LinearLayout.LayoutParams across() {
         android.widget.LinearLayout.LayoutParams size=new android.widget.LinearLayout.LayoutParams(-1,dp(40));
-        size.setMargins(-dp(9),0,-dp(9),0);
+        size.setMargins(-dp(8),0,-dp(8),0);
         return size;
     }
 
@@ -316,26 +272,12 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
     private void perform(VoiceCommand command) {
         switch(command.act) {
             case HOME: launcherPanel.showHome(); break;
-            case PLAN: launcherPanel.show(LauncherPanel.PLAN); break;
-            case HEALTH: launcherPanel.show(LauncherPanel.HEALTH); break;
+
+            case HEALTH: launcherPanel.showHealth(); break;
             case CALCULATOR: launcherPanel.openCalculator(); break;
-            case NOTES: launcherPanel.show(LauncherPanel.NOTES); notesScreen.closeNote(); break;
-            case SITE: launcherPanel.show(LauncherPanel.SITE); siteScreen.showAll(); break;
+
             case APPS: launcherPanel.showApps(); break;
             case SETTINGS: showDashboardSettings(); break;
-            case NOTE:
-                launcherPanel.show(LauncherPanel.NOTES);
-                if(command.text.isEmpty()) voice.dictate(said->notesScreen.begin(NoteStore.Kind.BLANK,said+"."));
-                else notesScreen.begin(NoteStore.Kind.BLANK,command.text+".");
-                break;
-            case MEASURE: launcherPanel.show(LauncherPanel.NOTES); notesScreen.begin(NoteStore.Kind.MEASURE,""); break;
-            case SELECTION: launcherPanel.show(LauncherPanel.NOTES); notesScreen.begin(NoteStore.Kind.SELECTION,""); break;
-            case TASK: case FOLLOW_UP: case VISIT:
-                launcherPanel.show(LauncherPanel.PLAN);
-                if(!command.text.isEmpty()) { planScreen.begin(command.act,command.text); break; }
-                voice.sentence(command.act==VoiceCommand.Act.TASK?"New task":command.act==VoiceCommand.Act.FOLLOW_UP?"New follow-up":"New site visit or meeting",
-                    said->planScreen.begin(command.act,VoiceCommand.sentence(said)));
-                break;
             case FOCUS_START: case FOCUS_PAUSE:
                 launcherPanel.showHome();
                 boolean start=command.act==VoiceCommand.Act.FOCUS_START;
@@ -350,9 +292,9 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
                 HydrationReminder.logGlass(this,false); dashboard.invalidate(); launcherPanel.tick();
                 Md.toast(launcherPanel,"Water · "+HydrationReminder.glassesToday(this)+" of "+DashboardSettings.hydrationGoal(settings));
                 break;
-            case BREATHE: launcherPanel.show(LauncherPanel.HEALTH); BreathingSession.show(this,BreathingPattern.EVERYDAY); break;
-            case BREATHE_FOCUS: launcherPanel.show(LauncherPanel.HEALTH); BreathingSession.show(this,BreathingPattern.FOCUS); break;
-            case BREATHE_CALM: launcherPanel.show(LauncherPanel.HEALTH); BreathingSession.show(this,BreathingPattern.CALM); break;
+            case BREATHE: launcherPanel.showHealth(); BreathingSession.show(this,BreathingPattern.EVERYDAY); break;
+            case BREATHE_FOCUS: launcherPanel.showHealth(); BreathingSession.show(this,BreathingPattern.FOCUS); break;
+            case BREATHE_CALM: launcherPanel.showHealth(); BreathingSession.show(this,BreathingPattern.CALM); break;
             case MUSIC: play(AmbientPlayer.Track.DREAMER); break;
             case MUSIC_JAZZ: play(AmbientPlayer.Track.LOBBY); break;
             case MUSIC_MEDITATE: play(AmbientPlayer.Track.PIANO); break;
@@ -370,11 +312,19 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         panel.setOrientation(android.widget.LinearLayout.VERTICAL);
         android.widget.LinearLayout more=new android.widget.LinearLayout(this);
         more.setOrientation(android.widget.LinearLayout.VERTICAL);
-        Dialog[] page={null}; android.widget.LinearLayout.LayoutParams tall=new android.widget.LinearLayout.LayoutParams(-1,Math.round(48*getResources().getDisplayMetrics().density)); panel.addView(Popup.theme(this,()->page[0].dismiss()),tall);
+        // How it looks at the left; the sky, then focus and health at the right.
+        more.addView(Popup.section(this,"Sky"));
+        addToggle(more,"Constellation background",DashboardSettings.SKY,dashboard::invalidate);
+        addToggle(more,"Live aircraft",DashboardSettings.AIRCRAFT,()->{
+            if(settings.getBoolean(DashboardSettings.AIRCRAFT,true)) flights.start(); else flights.stop();
+            dashboard.invalidate();
+        });
+        more.addView(Popup.section(this,"Focus and health"));
+        Dialog[] page={null}; panel.addView(Popup.section(this,"Appearance")); android.widget.LinearLayout.LayoutParams tall=new android.widget.LinearLayout.LayoutParams(-1,Math.round(48*getResources().getDisplayMetrics().density)); panel.addView(Popup.theme(this,()->page[0].dismiss()),tall);
         addToggle(panel,"Automatic night dim",DashboardSettings.NIGHT_DIM,()->updateBrightness(true));
         android.widget.TextView brightness=new android.widget.TextView(this);
         brightness.setTextColor(Md.ON_SURFACE_VARIANT);
-        brightness.setTextSize(Type.BODY); brightness.setTypeface(Md.font(400));
+        brightness.setTextSize(Type.BODY); Md.face(brightness,400);
         brightness.setText("Night brightness · "+DashboardSettings.nightBrightness(settings)+"%");
         panel.addView(brightness);
         Slider slider=slider(10,60,DashboardSettings.nightBrightness(settings),value->{
@@ -388,14 +338,14 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             dashboard.glass.invalidateSky();
             dashboard.invalidate();
         });
-        addToggle(panel,"Completion chime",DashboardSettings.CHIME,()->{});
+        addToggle(more,"Completion chime",DashboardSettings.CHIME,()->{});
         addToggle(more,"Hydration · 30 min, 8 AM–8 PM",DashboardSettings.HYDRATION,()->{
             HydrationReminder.schedule(this);
             dashboard.invalidate();
         });
         android.widget.TextView hydrationGoal=new android.widget.TextView(this);
         hydrationGoal.setTextColor(Md.ON_SURFACE_VARIANT);
-        hydrationGoal.setTextSize(Type.BODY); hydrationGoal.setTypeface(Md.font(400));
+        hydrationGoal.setTextSize(Type.BODY); Md.face(hydrationGoal,400);
         hydrationGoal.setText("Hydration goal · "+DashboardSettings.hydrationGoal(settings)+" glasses");
         more.addView(hydrationGoal);
         Slider goalSlider=slider(1,20,DashboardSettings.hydrationGoal(settings),value->{
@@ -404,12 +354,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             dashboard.invalidate();
         });
         more.addView(goalSlider,across());
-        addToggle(more,"Constellation background",DashboardSettings.SKY,dashboard::invalidate);
-        addToggle(more,"Live aircraft",DashboardSettings.AIRCRAFT,()->{
-            if(settings.getBoolean(DashboardSettings.AIRCRAFT,true)) flights.start(); else flights.stop();
-            dashboard.invalidate();
-        });
-        page[0]=Popup.show(this,"Dashboard settings",Popup.columns(this,panel,more),720,Popup.run("Use on PC",Popup.TONAL,()->PcLink.show(this)),Popup.run("Backup",Popup.TONAL,this::showBackup),Popup.run("About",Popup.TONAL,this::showAbout),Popup.run("Done",Popup.FILLED,()->{}));
+        page[0]=Popup.show(this,"Settings",Popup.columns(this,panel,more),720,Popup.run("Backup",Popup.TONAL,this::showBackup),Popup.run("About",Popup.TONAL,this::showAbout),Popup.run("Done",Popup.FILLED,()->{}));
     }
 
     /** The phone's own file picker, for a backup that may have come from another phone. */
@@ -422,8 +367,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             }
         },uri->{ if(uri!=null) askRestore(uri); });
 
-    private final androidx.activity.result.ActivityResultLauncher<String[]> ratePicker=registerForActivityResult(
-        new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),uri->{ if(uri!=null) siteScreen.receive(uri); });
+
     /** Where in Google Drive the daily backup goes. The grant has to outlast this run of the app. */
     private final androidx.activity.result.ActivityResultLauncher<String> drivePicker=registerForActivityResult(
         new androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json") {
@@ -474,15 +418,15 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         news.run(); DailyBackup.watcher=news;
         body.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() { @Override public void onViewAttachedToWindow(View view) { } @Override public void onViewDetachedFromWindow(View view) { if(DailyBackup.watcher==news) DailyBackup.watcher=null; } });
         BackupPassword.line(this,(name,control)->backupLine(body,name,control),()->DailyBackup.again(this));
-        android.widget.TextView text=Popup.text(this,"A backup holds your notes, site measurements, plans, calculator tape, settings and COBIT's bills. Daily ones are in Downloads/ARLU, one for each day with changes, the last 30 of them. Restore replaces what is here with a file you pick.",Type.BODY,Md.ON_SURFACE_VARIANT);
-        text.setPadding(0,dp(10),0,0); body.addView(text);
+        android.widget.TextView text=Popup.text(this,"A backup holds the settings, the calculator tape and COBIT's bills, and the notes and plans that ARLU held before they went to ARTO. Daily ones are in Downloads/ARLU, one for each day with changes, the last 30 of them. Restore replaces what is here with a file you pick.",Type.BODY,Md.ON_SURFACE_VARIANT);
+        text.setPadding(0,dp(8),0,0); body.addView(text);
         shown[0]=Popup.show(this,"Backup",body,640,Popup.close("Close"),Popup.run("Restore",Popup.TONAL,()->pick(backupPicker)),Popup.run("Export all",Popup.FILLED,this::exportBackup));
     }
 
     private void exportBackup() {
         if(android.os.Build.VERSION.SDK_INT<29) { Md.toast(launcherPanel,"Export needs Android 10"); return; }
         try {
-            PcLink.offer(this,"Backup saved",Backup.export(this,"ARLU backup"),"application/json");
+            SavedFile.offer(this,"Backup saved",Backup.export(this,"ARLU backup"),"application/json");
         } catch(java.io.IOException | RuntimeException error) {
             android.util.Log.w("ARLU","Could not export",error);
             Md.toast(launcherPanel,"Could not save the backup");
@@ -505,7 +449,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         }
         String saved=DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a",Locale.ENGLISH)
             .format(java.time.Instant.ofEpochMilli(contents.saved).atZone(PersonalData.HOSPET));
-        Popup.confirm(this,"Restore this backup?","Saved "+saved+". It replaces the notes, site measurements, tasks and settings on this phone"
+        Popup.confirm(this,"Restore this backup?","Saved "+saved+". It replaces ARLU's settings"
             +(!contents.hasBills()?". It has no COBIT bills, so those stay as they are":CobitApp.installed(this)?", and COBIT's bills and item lists":". COBIT is not installed, so its bills cannot be restored now")+". A copy of what is here now goes to Downloads/ARLU first.",
             "Cancel","Restore",()->restore(contents));
     }
@@ -522,22 +466,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         recreate();
     }
 
-    private void showAbout() {
-        String version="";
-        try { version=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
-        catch(android.content.pm.PackageManager.NameNotFoundException unlikely) { }
-        android.widget.LinearLayout body=new android.widget.LinearLayout(this);
-        body.setOrientation(android.widget.LinearLayout.VERTICAL);
-        android.widget.ImageView logo=new android.widget.ImageView(this);
-        logo.setImageDrawable(Brand.logo(this,52)); logo.setContentDescription("ARLU");
-        android.widget.LinearLayout.LayoutParams place=new android.widget.LinearLayout.LayoutParams(-2,-2);
-        place.setMargins(0,Math.round(Md.GAP*getResources().getDisplayMetrics().density),0,Math.round(Md.PAD*getResources().getDisplayMetrics().density));
-        body.addView(logo,place);
-        body.addView(Popup.text(this,"The Architect's Launcher",Type.HEADLINE,Md.PRIMARY));
-        body.addView(Popup.text(this,"Version "+version,Type.BODY,Md.ON_SURFACE_VARIANT));
-        body.addView(Popup.text(this,"\nDeveloped by HolagundiWorks\ngithub.com/HolagundiWorks",Type.TITLE,Md.ON_SURFACE));
-        Popup.show(this,"About",body,480,Popup.close("Close"));
-    }
+    private void showAbout() { Maker.about(this,App.NAME,Brand.logo(this,52),App.MOTTO,App.HOME,""); }
 
     private String asset(String name) {
         try (InputStream in = getAssets().open(name)) { return read(in); }
@@ -570,31 +499,11 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         if (refreshing || executor.isShutdown()) return;
         refreshing = true;
         lastRefresh = System.currentTimeMillis();
-        String today = LocalDate.now(HOSPET).toString();
-        boolean refreshEvents = !today.equals(eventsDate);
-        boolean refreshTransition=!today.equals(transitionDate);
-        int rise=solarMinutes(LocalDate.parse(today))[0];
         executor.execute(() -> {
             JSONObject freshWeather = null, freshAir = null;
-            String[] freshPanchanga = null;
-            String page = null;
-            String eventPage = null;
-            PanchangaEvents freshEvents = null;
             try { freshWeather = new JSONObject(fetch(WEATHER_URL)); } catch (Exception ignored) { }
             try { freshAir = new JSONObject(fetch(AIR_URL)); } catch (Exception ignored) { }
-            try {
-                page = fetch(Matha.PAGE + today);
-                freshPanchanga = Matha.read(page, today);
-            } catch (Exception ignored) { }
-            if (refreshEvents) try {
-                eventPage = fetch(Matha.EVENTS);
-                freshEvents = new PanchangaEvents(eventPage);
-            } catch (Exception ignored) { }
             final JSONObject weatherResult = freshWeather, airResult = freshAir;
-            final String[] panchangaResult = freshPanchanga;
-            final String resultPage = page;
-            final PanchangaEvents eventResult = freshEvents;
-            final String resultEventPage = eventPage;
             handler.post(() -> {
                 SharedPreferences.Editor edit = cache.edit();
                 if (weatherResult != null && weatherResult.has("current")) {
@@ -605,33 +514,11 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
                     air = airResult;
                     edit.putString("air", air.toString());
                 }
-                if (panchangaResult != null) {
-                    panchanga = panchangaResult;
-                    panchangaDate = today;
-                    edit.putString("panchanga", resultPage);
-                }
-                if (eventResult != null && eventResult.available()) {
-                    events = eventResult;
-                    eventsDate = today;
-                    edit.putString("festival-page", resultEventPage).putString("festival-date", today);
-                }
                 edit.apply();
                 online = weatherResult != null && airResult != null;
                 refreshing = false;
                 dashboard.invalidate();
             });
-            if(refreshTransition) try {
-                LocalDate day=LocalDate.parse(today);
-                String lunar=new JSONObject(fetch(TithiTransition.url(day,301))).getString("result");
-                String solar=new JSONObject(fetch(TithiTransition.url(day,10))).getString("result");
-                TithiTransition.Result calculated=TithiTransition.calculate(lunar,solar,day,rise);
-                if(calculated!=null) handler.post(() -> {
-                    transition=calculated; transitionDate=today;
-                    cache.edit().putString("transition-date",today).putInt("transition-number",calculated.number)
-                        .putLong("transition-end",calculated.endMillis).apply();
-                    dashboard.invalidate();
-                });
-            } catch(Exception failure) { android.util.Log.w("ARLU","Tithi ephemeris refresh failed",failure); }
             moon.refresh(Instant.now());
             handler.post(() -> dashboard.invalidate());
         });
@@ -720,7 +607,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         private final RectF eventHit = new RectF(935, 590, 1425, 724);
         private final RectF windHit = new RectF(22, 440, 290, 476);
         private final SunPathDiagram sunDiagram=new SunPathDiagram(regular);
-        private float touchStartY;
+        private float scrubX;
         private int pressedControl;
         private int accessibilityFocus = View.NO_ID;
         private boolean solarScrubbing;
@@ -772,10 +659,6 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             return 0;
         }
 
-        private void openLauncher() {
-            launcherPanel.showApps();
-        }
-
         private void showAlerts() {
             JSONObject aq = current(air);
             ZonedDateTime now = ZonedDateTime.now(HOSPET);
@@ -784,7 +667,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
                 : "Air quality is unavailable.";
             message += "\n\nBattery: " + (battery >= 0 ? battery + "%" : "Unknown") + " · " + charging;
             String sources = "Weather and air quality: Open-Meteo / CAMS";
-            sources += "\nPanchānga: Sri Raghavendra Swamy Matha\nMoon imagery: NASA SVS";
+            sources += "\nPanchānga: calculated on this phone\nMoon imagery: NASA SVS";
             sources += "\nConstellation lines: D3-Celestial / Olaf Frohn";
             sources += "\nAircraft: adsb.lol (ODbL 1.0) · " + flights.status();
             showMessage("Air quality and battery", message, sources);
@@ -804,8 +687,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
                     break;
                 case EVENT_CONTROL:
                     LocalDate today = LocalDate.now(HOSPET);
-                    String festival = events.today(today);
-                    showMessage("Panchānga events", (festival == null ? "No festival listed today" : festival) + "\n\nNext: " + String.join("\n",events.upcoming(today,5)) , "Sri Raghavendra Swamy Matha\nTithi ending: estimated from NASA/JPL Horizons");
+                    Almanac day=almanac(today); showMessage("Panchānga events",(day.today.isEmpty()?"No festival today":day.today)+"\n\nNext: "+String.join("\n",day.coming),day.source);
                     break;
                 case WIND_CONTROL: showWindDetails(); break;
                 default: return;
@@ -833,11 +715,15 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             float x = (event.getX()-offsetX())/s, y = (event.getY()-offsetY())/s;
             int id = controlAt(x,y);
             if(event.getActionMasked()==MotionEvent.ACTION_DOWN && id==SOLAR_CONTROL && y>400 && y<634) {
-                solarScrubbing=true; previousSolarPreview=solarPreviewMinute;
+                solarScrubbing=true; scrubX=event.getX(); previousSolarPreview=solarPreviewMinute;
                 updateSolarPreview(x,y); return true;
             }
             if(solarScrubbing) {
-                if(event.getActionMasked()==MotionEvent.ACTION_MOVE) updateSolarPreview(x,y);
+                if(event.getActionMasked()==MotionEvent.ACTION_MOVE) {
+                    // Along the path it is the time that moves; up or down it is the page.
+                    if(Math.abs(event.getX()-scrubX)>android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) getParent().requestDisallowInterceptTouchEvent(true);
+                    updateSolarPreview(x,y);
+                }
                 if(event.getActionMasked()==MotionEvent.ACTION_UP || event.getActionMasked()==MotionEvent.ACTION_CANCEL) {
                     if(event.getActionMasked()==MotionEvent.ACTION_UP) updateSolarPreview(x,y);
                     else solarPreviewMinute=previousSolarPreview;
@@ -848,11 +734,10 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             }
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    touchStartY = event.getY(); pressedControl = id; invalidate(); return true;
+                    pressedControl = id; invalidate(); return true;
                 case MotionEvent.ACTION_UP:
                     int previous = pressedControl; pressedControl = 0;
-                    if (touchStartY-event.getY() > getHeight()*.17f) openLauncher();
-                    else if (previous != 0 && previous == id) { activate(id); performClick(); }
+                    if (previous != 0 && previous == id) { activate(id); performClick(); }
                     invalidate(); return true;
                 case MotionEvent.ACTION_CANCEL:
                     pressedControl = 0; invalidate(); return true;
@@ -877,7 +762,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             String summary = "Hospet, " + DAY.format(now) + ", " + CLOCK_WITH_PERIOD.format(now) + ", battery " + battery + " percent, " + charging;
             if (recent(weatherNow,now,120)) summary += ", " + Math.round(weatherNow.optDouble("temperature_2m")) + " degrees Celsius, " + WeatherWords.sky(weatherNow.optInt("weather_code",-1));
             if (recent(airNow,now,180) && airNow.has("us_aqi") && !airNow.isNull("us_aqi")) summary += ", US AQI " + airNow.optInt("us_aqi");
-            if (panchanga != null && panchangaDate.equals(now.toLocalDate().toString())) summary += ", Panchanga " + String.join(", ",panchanga);
+            summary += ", Panchanga " + String.join(", ",almanac(now.toLocalDate()).parts);
             MoonDisplay.Snapshot lunar = moon.snapshot(now.toInstant());
             int[] solar = solarMinutes(now.toLocalDate());
             summary += ", sunrise " + hhmm(solar[0]) + ", sunset " + hhmm(solar[1]) + ", " + lunar.phase + ", " + lunar.illumination + " percent illuminated";
@@ -1033,23 +918,23 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
         }
 
         private void clockPanel(Canvas c, ZonedDateTime now) {
-            text(c,now.format(DateTimeFormatter.ofPattern("EEEE",Locale.ENGLISH)),47,153,sp(Type.TITLE),WHITE,semibold);
+            text(c,now.format(DateTimeFormatter.ofPattern("EEEE",Locale.ENGLISH)),22,153,sp(Type.TITLE),WHITE,semibold);
             String half=MERIDIEM.format(now);
             paint.setTypeface(medium); paint.setTextSize(sp(Type.BODY));
             text(c,half,286-paint.measureText(half),153,sp(Type.BODY),SECONDARY,medium);
             // A digit's own side space would set the time in from the text above and below it.
-            fit(c,CLOCK.format(now),42,276,105,244,WHITE,mono);
-            fit(c,now.format(DateTimeFormatter.ofPattern("dd MMMM yyyy",Locale.ENGLISH)),47,350,sp(Type.BODY),239,WHITE,medium);
+            fit(c,CLOCK.format(now),17,276,105,244,WHITE,mono);
+            fit(c,now.format(DateTimeFormatter.ofPattern("dd MMMM yyyy",Locale.ENGLISH)),22,350,sp(Type.BODY),239,WHITE,medium);
         }
 
         private void weatherPanel(Canvas c, JSONObject current, ZonedDateTime now, boolean recent) {
             heading(c,"partly-cloudy","Weather",656,153);
             fit(c,dailyTemperatureRange(now.toLocalDate()),656,350,sp(Type.CAPTION),239,SECONDARY,regular);
             if(recent && current.has("temperature_2m") && !current.isNull("temperature_2m")) {
-                fit(c,Math.round(current.optDouble("temperature_2m"))+"°C",656,228,sp(Type.DISPLAY),239,WHITE,semibold);
+                fit(c,Math.round(current.optDouble("temperature_2m"))+"°C",656,228,sp(Type.DISPLAY),239,WeatherWords.heatColor(current.optDouble("temperature_2m")),semibold);
                 fit(c,WeatherWords.sky(current.optInt("weather_code",-1)),656,264,sp(Type.BODY),239,WHITE,regular);
                 String humidity=current.isNull("relative_humidity_2m")?"--":Math.round(current.optDouble("relative_humidity_2m"))+"%";
-                fit(c,"Humidity "+humidity+" · Rain "+rainChance(now),656,320,sp(Type.CAPTION),239,SECONDARY,regular);
+                fit(c,"Humidity "+humidity+" · Rain "+rainChance(now),656,320,sp(Type.CAPTION),239,Md.PRIMARY,regular);
             } else fit(c,"Weather unavailable",656,228,sp(Type.BODY),239,MUTED,regular);
         }
 
@@ -1086,7 +971,7 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             if(!now.toLocalDate().equals(solarPreviewDate)) solarPreviewMinute=-1;
             int minute=solarPreviewMinute>=0?solarPreviewMinute:now.getHour()*60+now.getMinute();
             sunDiagram.prepare(now.toLocalDate(),solar[0],solar[1]);
-            heading(c,"sun","Sun path · Wind",47,434);
+            heading(c,"sun","Sun path · Wind",22,434);
             String time=(solarPreviewMinute>=0?"Preview · ":"Live · ")+hhmm(minute);
             paint.setTypeface(medium); paint.setTextSize(sp(Type.CAPTION));
             text(c,time,590-paint.measureText(time),434,sp(Type.CAPTION),solarPreviewMinute>=0?WARNING:SECONDARY,medium);
@@ -1104,14 +989,15 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
             String wind=Double.isFinite(windDirection)&&Double.isFinite(windSpeed)
                 ? (windSpeed==0?"Calm":String.format(Locale.ENGLISH,"From %s · %.0f km/h",WeatherWords.direction(windDirection),windSpeed))
                 : "Wind unavailable";
-            fit(c,wind,47,464,sp(Type.CAPTION),245,Double.isFinite(windDirection)?WHITE:MUTED,medium);
+            // Between sunrise and sunset, clear of the sun's path; while a time is tried out, where the sun stands then.
             if(solarPreviewMinute>=0) centeredFit(c,sunDiagram.readout(minute),318,699,sp(Type.CAPTION),240,WARNING,medium);
-            icon(c,"sunrise",47,682,20,MUTED);
-            text(c,hhmm(solar[0]),73,699,sp(Type.CAPTION),WHITE,medium);
+            else centeredFit(c,wind,318,699,sp(Type.CAPTION),240,Double.isFinite(windDirection)?WeatherWords.forceColor(windSpeed):MUTED,medium);
+            icon(c,"sunrise",22,682,20,Md.WARNING);
+            text(c,hhmm(solar[0]),48,699,sp(Type.CAPTION),WHITE,medium);
             String sunset=hhmm(solar[1]);
             paint.setTypeface(medium); paint.setTextSize(sp(Type.CAPTION));
             float sunsetX=590-paint.measureText(sunset);
-            icon(c,"sunset",sunsetX-26,682,20,MUTED);
+            icon(c,"sunset",sunsetX-26,682,20,Md.CAUTION);
             text(c,sunset,sunsetX,699,sp(Type.CAPTION),WHITE,medium);
         }
 
@@ -1190,24 +1076,21 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
                     text(c,"Unhealthy for",351,264,sp(Type.BODY),color,regular);
                     text(c,"sensitive groups",351,295,sp(Type.BODY),color,regular);
                 } else fit(c,WeatherWords.air(number),351,264,sp(Type.BODY),239,color,regular);
+                if(aq.has("pm2_5") && !aq.isNull("pm2_5")) fit(c,"PM2.5 "+Math.round(aq.optDouble("pm2_5"))+" µg/m³",351,350,sp(Type.CAPTION),239,SECONDARY,regular);
             } else text(c,"Unavailable",351,228,sp(Type.BODY),MUTED,regular);
         }
 
         private void panchangaCell(Canvas c, float x, float baseline, String label, String value) {
-            text(c,label,x,baseline,sp(Type.CAPTION),MUTED,regular);
+            text(c,label,x,baseline-4,sp(Type.CAPTION),MUTED,regular);
             fit(c,value,x,baseline+28,sp(Type.TITLE),210,WHITE,medium);
         }
 
-        private String[] almanac(ZonedDateTime now) {
-            String today=now.toLocalDate().toString(); if(panchanga==null || !panchangaDate.equals(today)) return null;
-            return Matha.almanac(panchanga,number->!transitionDate.equals(today) || transition.number!=number || transition.endMillis<=0?""
-                :(transition.endMillis>now.toInstant().toEpochMilli()?"Ends ~":"Ended ~")+CLOCK_WITH_PERIOD.format(Instant.ofEpochMilli(transition.endMillis).atZone(HOSPET)));
-        }
+        /** Worked out once a day. */
+        private Almanac almanac(LocalDate day) { if(!day.equals(almanacDay)) { almanac=Almanac.of(DashboardActivity.this,day); almanacDay=day; } return almanac; }
 
         private void panchangaPanel(Canvas c, ZonedDateTime now) {
             LocalDate today=now.toLocalDate();
-            String[] parts=almanac(now);
-            if(parts!=null) {
+            Almanac day=almanac(today); String[] parts=day.parts.clone(); parts[2]=parts[2].replaceFirst(", then .*","");
                 fit(c,parts[0],960,238,sp(Type.HEADLINE),440,WHITE,semibold);
                 fit(c,parts[1],960,270,sp(Type.BODY),250,SECONDARY,medium);
                 if(!parts[2].isEmpty()) { paint.setTypeface(regular); paint.setTextSize(sp(Type.CAPTION)); text(c,parts[2],1400-paint.measureText(parts[2]),270,sp(Type.CAPTION),SECONDARY,regular); }
@@ -1218,55 +1101,17 @@ public final class DashboardActivity extends AppCompatActivity implements Host {
                 panchangaCell(c,1190,390,"Rutu",parts[6]);
                 fit(c,parts[7],960,530,sp(Type.CAPTION),440,SECONDARY,regular);
                 fit(c,parts[8],960,557,sp(Type.CAPTION),440,MUTED,regular);
-            } else {
-                fit(c,"Today's Panchānga unavailable",960,238,sp(Type.TITLE),440,WHITE,medium);
-            }
             paint.setStyle(Paint.Style.FILL); paint.setColor(Tokens.faint(WARNING,0x24));
             c.drawRoundRect(960,442,1400,496,GlassDashboardTheme.RADIUS,GlassDashboardTheme.RADIUS,paint);
             text(c,"Rahu Kala",974,477,sp(Type.BODY),WARNING,medium);
-            String rahu=rahuKala(today);
+            String rahu=day.rahu;
             paint.setTypeface(semibold); paint.setTextSize(sp(Type.TITLE));
-            text(c,rahu,1386-paint.measureText(rahu),477,sp(Type.TITLE),WARNING,semibold);
+            float wide=paint.measureText(rahu); paint.setTypeface(medium); paint.setTextSize(sp(Type.BODY)); float room=1386-974-16-paint.measureText("Rahu Kala"); fit(c,rahu,1386-Math.min(wide,room),477,sp(Type.TITLE),room,WARNING,semibold);
             line(c,960,578,1400,578,BORDER);
-            String festival=events.today(today);
-            float line=614;
-            if(festival!=null) { fit(c,festival,960,line,sp(Type.BODY),440,WHITE,semibold); line+=34; }
-            int row=0; for(String upcoming:events.upcoming(today,festival!=null?2:3)) {
-                fit(c,upcoming,960,line,sp(Type.BODY),440,row==0 && festival==null?WHITE:SECONDARY,regular); line+=34; row++;
-            }
-            if(row==0 && festival==null) fit(c,events.available()?"No festivals coming up":"Festival list unavailable",960,line,sp(Type.BODY),440,SECONDARY,regular);
-        }
-
-        private JSONArray sunPath; private String sunPathDay="";
-        /** Everything this screen shows, for the PC. */
-        private JSONObject day(ZonedDateTime now) throws org.json.JSONException {
-            LocalDate today=now.toLocalDate(); JSONObject day=new JSONObject(), sky=current(weather), aq=current(air); int[] solar=solarMinutes(today);
-            if(recent(sky,now,120) && sky.has("temperature_2m") && !sky.isNull("temperature_2m")) {
-                double from=windDirection(sky,true), speed=sky.optDouble("wind_speed_10m");
-                day.put("weather",new JSONObject().put("temperature",Math.round(sky.optDouble("temperature_2m"))+"°C").put("sky",WeatherWords.sky(sky.optInt("weather_code",-1))).put("range",dailyTemperatureRange(today))
-                    .put("humidity",sky.isNull("relative_humidity_2m")?"--":Math.round(sky.optDouble("relative_humidity_2m"))+"%").put("rain",rainChance(now))
-                    .put("wind",Double.isFinite(from)&&Double.isFinite(speed)?speed==0?"Calm":String.format(Locale.ENGLISH,"%s, %.0f km/h",WeatherWords.direction(from),speed):"--"));
-            }
-            if(recent(aq,now,180) && aq.has("us_aqi") && !aq.isNull("us_aqi")) { int index=(int)Math.round(aq.optDouble("us_aqi")); day.put("air",new JSONObject().put("aqi",index).put("quality",WeatherWords.air(index)).put("dust",aq.isNull("pm2_5") || !aq.has("pm2_5")?"--":Math.round(aq.optDouble("pm2_5"))+" µg/m³")); }
-            if(!sunPathDay.equals(today.toString()+solar[0])) {
-                sunPath=new JSONArray(); sunPathDay=today.toString()+solar[0]; ZonedDateTime midnight=today.atStartOfDay(HOSPET);
-                for(int at=solar[0];;at=Math.min(solar[1],at+10)) {
-                    SkyProjection.Horizontal sun=new SkyProjection.SkyTime(midnight.plusMinutes(at).toInstant()).sun();
-                    sunPath.put(new JSONArray().put(at).put(Math.max(0,Math.round(sun.altitude()*10)/10.0)).put(Math.round((Math.toDegrees(Math.atan2(sun.east,sun.north))+360)%360)));
-                    if(at>=solar[1]) break;
-                }
-            }
-            MoonDisplay.Snapshot lunar=moon.snapshot(now.toInstant()); String[] parts=almanac(now); String festival=events.today(today); JSONArray coming=new JSONArray();
-            for(String one:events.upcoming(today,festival==null?4:3)) coming.put(one);
-            return day.put("sun",sunPath).put("rahu",rahuKala(today)).put("moon",new JSONObject().put("phase",lunar.phase).put("lit",(lunar.estimated?"~":"")+lunar.illumination+"% illuminated").put("picture",lunar.image!=null))
-                .put("almanac",parts==null?JSONObject.NULL:new JSONArray(java.util.Arrays.asList(parts))).put("festival",festival==null?"":festival).put("coming",coming).put("battery",battery<0?"--":battery+"%").put("charging",charging);
-        }
-        private String rahuKala(LocalDate date) {
-            int[] solar=solarMinutes(date);
-            int[] periods={1,6,4,5,3,2,7};
-            int period=periods[date.getDayOfWeek().getValue()-1];
-            float length=(solar[1]-solar[0])/8f;
-            return hhmm(Math.round(solar[0]+length*period))+" – "+hhmm(Math.round(solar[0]+length*(period+1)));
+            float line=614; int most=day.today.isEmpty()?3:2;
+            if(!day.today.isEmpty()) { fit(c,day.today,960,line,sp(Type.BODY),440,WHITE,semibold); line+=34; }
+            for(int i=0;i<Math.min(most,day.coming.size());i++) { fit(c,day.coming.get(i),960,line,sp(Type.BODY),440,i==0 && day.today.isEmpty()?WHITE:SECONDARY,regular); line+=34; }
+            if(day.today.isEmpty() && day.coming.isEmpty()) fit(c,"No festivals coming up",960,line,sp(Type.BODY),440,SECONDARY,regular);
         }
 
         private void aircraftOverlay(Canvas c) {

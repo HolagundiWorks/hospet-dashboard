@@ -18,7 +18,7 @@ import android.os.RemoteException;
  * and its memory goes when ARLU leaves the screen.
  */
 public final class VoiceService extends Service {
-    private static final int LISTEN=1, FINISH=2;
+    private static final int LISTEN=1;
     private static final int LISTENING=10, HEARING=11, HEARD=12, FAILED=13;
 
     private VoiceEngine engine;
@@ -29,7 +29,7 @@ public final class VoiceService extends Service {
         if(message.what==LISTEN) {
             client=message.replyTo; turn=message.arg2;
             engine.listen(VoiceEngine.Mode.values()[message.arg1]);
-        } else if(message.what==FINISH) engine.finish();
+        }
         return true;
     }));
 
@@ -41,7 +41,7 @@ public final class VoiceService extends Service {
             @Override public void heard(String words,VoiceCommand command) {
                 // The command crosses over as plain words and is read again there.
                 Bundle data=new Bundle(); data.putString("words",words);
-                if(command!=null) { data.putString("act",command.act.name()); data.putString("text",command.text); }
+                if(command!=null) { data.putString("act",command.act.name()); }
                 send(HEARD,data);
             }
             @Override public void failed(String reason) { tell(FAILED,reason); }
@@ -91,13 +91,6 @@ public final class VoiceService extends Service {
         void prepare() {
             if(!bound) bound=context.bindService(new Intent(context,VoiceService.class),this,Context.BIND_AUTO_CREATE|Context.BIND_INCLUDE_CAPABILITIES);
         }
-        void finish() {
-            if(service!=null) { send(FINISH,0); return; }
-            // Done was tapped before the other process was ready, so nothing has been said.
-            if(mode==VoiceEngine.Mode.OFF) return;
-            mode=VoiceEngine.Mode.OFF; turn++; listener.heard("",null);
-        }
-
         /** Ends the other process's work; the next `listen` starts it again. */
         void close() {
             mode=VoiceEngine.Mode.OFF; turn++; service=null;
@@ -118,7 +111,7 @@ public final class VoiceService extends Service {
                 case HEARD:
                     mode=VoiceEngine.Mode.OFF;
                     String act=data.getString("act");
-                    listener.heard(words,act==null?null:VoiceCommand.of(VoiceCommand.Act.valueOf(act),data.getString("text")));
+                    listener.heard(words,act==null?null:VoiceCommand.of(VoiceCommand.Act.valueOf(act)));
                     break;
                 case FAILED: mode=VoiceEngine.Mode.OFF; listener.failed(words); break;
             }

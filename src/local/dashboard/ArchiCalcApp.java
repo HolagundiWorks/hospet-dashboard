@@ -30,7 +30,7 @@ final class ArchiCalcApp {
     static String tape(Context context) throws IOException {
         if(!installed(context)) return own(context).getString("history","");
         String tape=call(context,"read",null).getString("tape");
-        if(tape==null) throw new IOException("Archi Calc did not give its tape");
+        if(tape==null) throw new IOException("ACAL did not give its tape");
         return tape;
     }
 
@@ -56,6 +56,6 @@ final class ArchiCalcApp {
             Bundle answer=context.getContentResolver().call(TAPE,method,tape,null);
             if(answer!=null) return answer;
         } catch(RuntimeException error) { throw new IOException(error); }
-        throw new IOException("Archi Calc did not answer");
+        throw new IOException("ACAL did not answer");
     }
 }
