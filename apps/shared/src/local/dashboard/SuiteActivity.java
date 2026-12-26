@@ -59,6 +59,8 @@ abstract class SuiteActivity extends AppCompatActivity {
         Look.before(); super.onCreate(state); Md.init(this); Look.apply(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if(android.os.Build.VERSION.SDK_INT>=27) setShowWhenLocked(true);
+        // The page's own colour also beside the camera, which is a black strip otherwise.
+        if(android.os.Build.VERSION.SDK_INT>=28) { WindowManager.LayoutParams window=getWindow().getAttributes(); window.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; getWindow().setAttributes(window); }
         LinearLayout screen=new LinearLayout(this); screen.setOrientation(LinearLayout.VERTICAL); screen.setBackgroundColor(Md.SURFACE);
         LinearLayout bar=new LinearLayout(this); bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(Md.PAD),0,0,0);
@@ -82,6 +84,12 @@ abstract class SuiteActivity extends AppCompatActivity {
         screen.addView(bar,top);
         screen.addView(content(),new LinearLayout.LayoutParams(-1,0,1));
         setContentView(screen);
+        // Nothing to read or press behind the camera, whichever side it is on.
+        if(android.os.Build.VERSION.SDK_INT>=28) screen.setOnApplyWindowInsetsListener((view,insets)->{
+            android.view.DisplayCutout hole=insets.getDisplayCutout();
+            if(hole==null) view.setPadding(0,0,0,0); else view.setPadding(hole.getSafeInsetLeft(),hole.getSafeInsetTop(),hole.getSafeInsetRight(),hole.getSafeInsetBottom());
+            return insets;
+        });
         brightness(getIntent());
     }
 
