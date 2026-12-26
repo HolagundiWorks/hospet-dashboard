@@ -16,7 +16,7 @@ final class Brand {
 
     private Brand() { }
 
-    private static int accent() { return Md.dark?Tokens.PURPLE_40:Tokens.PURPLE_60; }
+    private static int accent() { return Tokens.PURPLE_60; }
     /** Puts the logo and a thin divider in front of a screen's title. */
     static void title(TextView title) { LOGO.title(title,accent()); }
     /** The logo by itself, `dp` tall. */

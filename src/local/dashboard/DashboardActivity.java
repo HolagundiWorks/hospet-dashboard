@@ -119,7 +119,7 @@ public final class DashboardActivity extends AppCompatActivity {
     };
 
     @Override public void onCreate(Bundle state) {
-        Look.before(this); super.onCreate(state); Md.init(this); Look.apply(this);
+        Look.before(); super.onCreate(state); Md.init(this); Look.apply(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (android.os.Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true);
         cache = getSharedPreferences("dashboard-data", MODE_PRIVATE);
@@ -150,7 +150,6 @@ public final class DashboardActivity extends AppCompatActivity {
         immersive();
     }
 
-    @Override public void onConfigurationChanged(android.content.res.Configuration now) { super.onConfigurationChanged(now); Look.follow(this); }
 
     @Override protected void onResume() {
         super.onResume();
@@ -201,7 +200,7 @@ public final class DashboardActivity extends AppCompatActivity {
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
-        super.onWindowFocusChanged(focused); Look.follow(this);
+        super.onWindowFocusChanged(focused);
         if (focused) immersive();
     }
 
@@ -320,7 +319,7 @@ public final class DashboardActivity extends AppCompatActivity {
             dashboard.invalidate();
         });
         more.addView(Popup.section(this,"Focus and health"));
-        Dialog[] page={null}; panel.addView(Popup.section(this,"Appearance")); android.widget.LinearLayout.LayoutParams tall=new android.widget.LinearLayout.LayoutParams(-1,Math.round(48*getResources().getDisplayMetrics().density)); panel.addView(Popup.theme(this,()->page[0].dismiss()),tall);
+        panel.addView(Popup.section(this,"Appearance"));
         addToggle(panel,"Automatic night dim",DashboardSettings.NIGHT_DIM,()->updateBrightness(true));
         android.widget.TextView brightness=new android.widget.TextView(this);
         brightness.setTextColor(Md.ON_SURFACE_VARIANT);
@@ -354,7 +353,7 @@ public final class DashboardActivity extends AppCompatActivity {
             dashboard.invalidate();
         });
         more.addView(goalSlider,across());
-        page[0]=Popup.show(this,"Settings",Popup.columns(this,panel,more),720,Popup.run("Backup",Popup.TONAL,this::showBackup),Popup.run("About",Popup.TONAL,this::showAbout),Popup.run("Done",Popup.FILLED,()->{}));
+        Popup.show(this,"Settings",Popup.columns(this,panel,more),720,Popup.run("Backup",Popup.TONAL,this::showBackup),Popup.run("About",Popup.TONAL,this::showAbout),Popup.run("Done",Popup.FILLED,()->{}));
     }
 
     /** The phone's own file picker, for a backup that may have come from another phone. */
@@ -596,10 +595,10 @@ public final class DashboardActivity extends AppCompatActivity {
         private final Runnable nextFrame=() -> super.invalidate();
         private final GlassDashboardTheme glass=new GlassDashboardTheme();
         private final Paint moonPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        private final Typeface regular = plex(400);
-        private final Typeface medium = plex(500);
-        private final Typeface semibold = plex(600);
-        private final Typeface bold = plex(700);
+        private final Typeface regular = noto(400);
+        private final Typeface medium = noto(500);
+        private final Typeface semibold = noto(600);
+        private final Typeface bold = noto(700);
         private final Typeface mono = Md.font(400);
         private final Map<String, Drawable> icons = new HashMap<>();
         private final RectF alertHit = new RectF(326, 109, 615, 375);
@@ -623,7 +622,7 @@ public final class DashboardActivity extends AppCompatActivity {
             setFocusable(true);
         }
 
-        private Typeface plex(int weight) {
+        private Typeface noto(int weight) {
             return Md.font(weight);
         }
 

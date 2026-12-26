@@ -4,7 +4,7 @@
 
 Your day, by the sky.
 
-A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface is Material 3 in the colours of the Carbon Design System, set in Noto Sans, with a light and a dark theme. [docs/design-standard.md](docs/design-standard.md) says how, and lists the exceptions. It displays local time, weather including forecast daily high and low, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
+A landscape Android launcher for a Samsung Galaxy M11 used as a desk dashboard. The interface is Material 3 in the colours of the Carbon Design System, set in Noto Sans, with one light theme. [docs/design-standard.md](docs/design-standard.md) says how, and lists the exceptions. It displays local time, weather including forecast daily high and low, air quality, sun path, wind rose, Panchānga, Moon phase, festivals and a Pomodoro timer.
 
 Notes, plans, site measurements and the PC page moved to [ARTO](#arto) in version 5.0.
 
@@ -84,7 +84,7 @@ The build-tools directory must contain `aapt2.exe`, `d8.bat`, `zipalign.exe` and
 .\Build-Calculator.ps1
 ```
 
-The builds generate `ARLU.apk` and `ACAL.apk`, signed with a local development key. Existing installations require the original signing key for updates. The key, SDK files, build outputs, APKs and device screenshots are excluded from Git.
+The builds generate `ARLU.apk` and `ACAL.apk`, signed with the key all the apps share, `signing.jks` in the ARTO folder beside this one. Existing installations require that key for updates, so the build stops if it is missing. The key, SDK files, build outputs, APKs and device screenshots are excluded from Git.
 
 Install the APKs using Android Debug Bridge:
 
@@ -107,7 +107,7 @@ The timer ring is blue for focus and green for breaks. The settings icon opens d
 - [D3-Celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn supplies the J2000 constellation line catalog. Its license is included in `assets/D3-Celestial-LICENSE.txt`.
 - [adsb.lol](https://www.adsb.lol/docs/open-data/api) supplies reported aircraft positions under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) data license. Coverage varies by receiver availability. The dashboard is intended for ambient viewing.
 - [Vosk](https://github.com/alphacep/vosk-api) (Apache 2.0) and [JNA](https://github.com/java-native-access/jna) (Apache 2.0 or LGPL 2.1) turn speech into words.
-- [Material Symbols](https://github.com/google/material-design-icons) icons (Apache 2.0), [Carbon icons](assets/Carbon-Icons-LICENSE.txt) (Apache 2.0), and [Noto Sans](assets/NotoSans-LICENSE.txt), [IBM Plex Sans](assets/IBMPlexSans-LICENSE.txt) and [IBM Plex Mono](assets/IBMPlexMono-LICENSE.txt) (SIL Open Font License). Unused earlier fonts remain in `assets/`.
+- [Material Symbols](https://github.com/google/material-design-icons) icons (Apache 2.0), [Carbon icons](assets/Carbon-Icons-LICENSE.txt) (Apache 2.0), and [Noto Sans](assets/NotoSans-LICENSE.txt) (SIL Open Font License).
 
 ## Calculation checks
 

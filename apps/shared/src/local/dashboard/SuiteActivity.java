@@ -55,11 +55,12 @@ abstract class SuiteActivity extends AppCompatActivity {
         }
     };
 
-    @Override public void onConfigurationChanged(android.content.res.Configuration now) { super.onConfigurationChanged(now); Look.follow(this); }
     @Override protected void onCreate(Bundle state) {
-        Look.before(this); super.onCreate(state); Md.init(this); Look.apply(this);
+        Look.before(); super.onCreate(state); Md.init(this); Look.apply(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if(android.os.Build.VERSION.SDK_INT>=27) setShowWhenLocked(true);
+        // The page's own colour also beside the camera, which is a black strip otherwise.
+        if(android.os.Build.VERSION.SDK_INT>=28) { WindowManager.LayoutParams window=getWindow().getAttributes(); window.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; getWindow().setAttributes(window); }
         LinearLayout screen=new LinearLayout(this); screen.setOrientation(LinearLayout.VERTICAL); screen.setBackgroundColor(Md.SURFACE);
         LinearLayout bar=new LinearLayout(this); bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(Md.PAD),0,0,0);
@@ -71,8 +72,8 @@ abstract class SuiteActivity extends AppCompatActivity {
         battery=label(Md.ON_SURFACE,500);
         LinearLayout.LayoutParams last=new LinearLayout.LayoutParams(-2,-1); last.setMargins(dp(16),0,dp(4),0);
         bar.addView(battery,last);
-        ImageView look=new ImageView(this); look.setImageDrawable(getDrawable(getResources().getIdentifier("carbon_settings","drawable",getPackageName()))); look.setColorFilter(Md.ON_SURFACE); look.setPadding(dp(12),dp(12),dp(12),dp(12)); look.setContentDescription("Settings"); look.setTooltipText("Settings");
-        look.setOnClickListener(view->{ android.app.Dialog[] page={null}; LinearLayout choice=Popup.theme(this,()->page[0].dismiss()); choice.setMinimumHeight(dp(Md.TOUCH)); page[0]=Popup.show(this,"Settings",choice,420,Popup.run("About",Popup.TONAL,this::about),Popup.close("Done")); }); bar.addView(look,new LinearLayout.LayoutParams(dp(Md.TOUCH),-1));
+        ImageView about=new ImageView(this); about.setImageDrawable(getDrawable(getResources().getIdentifier("carbon_information","drawable",getPackageName()))); about.setColorFilter(Md.ON_SURFACE); about.setPadding(dp(12),dp(12),dp(12),dp(12)); about.setContentDescription("About"); about.setTooltipText("About");
+        about.setOnClickListener(view->about()); bar.addView(about,new LinearLayout.LayoutParams(dp(Md.TOUCH),-1));
         ImageView home=new ImageView(this);
         home.setImageDrawable(getDrawable(getResources().getIdentifier("carbon_home","drawable",getPackageName())));
         home.setColorFilter(Md.PRIMARY); home.setPadding(dp(12),dp(12),dp(12),dp(12)); home.setContentDescription("Back to the home screen");
@@ -83,6 +84,12 @@ abstract class SuiteActivity extends AppCompatActivity {
         screen.addView(bar,top);
         screen.addView(content(),new LinearLayout.LayoutParams(-1,0,1));
         setContentView(screen);
+        // Nothing to read or press behind the camera, whichever side it is on.
+        if(android.os.Build.VERSION.SDK_INT>=28) screen.setOnApplyWindowInsetsListener((view,insets)->{
+            android.view.DisplayCutout hole=insets.getDisplayCutout();
+            if(hole==null) view.setPadding(0,0,0,0); else view.setPadding(hole.getSafeInsetLeft(),hole.getSafeInsetTop(),hole.getSafeInsetRight(),hole.getSafeInsetBottom());
+            return insets;
+        });
         brightness(getIntent());
     }
 
@@ -111,7 +118,7 @@ abstract class SuiteActivity extends AppCompatActivity {
     @Override public void onBackPressed() { moveTaskToBack(true); }
 
     @Override public void onWindowFocusChanged(boolean focused) {
-        super.onWindowFocusChanged(focused); Look.follow(this);
+        super.onWindowFocusChanged(focused);
         if(focused) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
             |View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }

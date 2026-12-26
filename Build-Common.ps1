@@ -117,11 +117,10 @@ function Build-App($Name, $Work, $Manifest, [string[]]$Resources, $Assets, [stri
     foreach ($pair in $Contents) { Invoke-BuildTool $jar @('uf',$unsigned,'-C',$pair[0],$pair[1]) }
     $aligned = Join-Path $work 'aligned.apk'
     Invoke-BuildTool (Join-Path $buildTools 'zipalign.exe') @('-f','4',$unsigned,$aligned)
-    # One key for all: ARLU and its apps recognise each other by it.
-    $key = Join-Path $project 'dashboard-local.jks'
-    if (-not (Test-Path -LiteralPath $key)) {
-        Invoke-BuildTool (Join-Path $jdk 'bin\keytool.exe') @('-genkeypair','-keystore',$key,'-alias','dashboard','-keyalg','RSA','-keysize','2048','-validity','10000','-storepass','android','-keypass','android','-dname','CN=ARLU')
-    }
+    # One key for all the apps, kept only in ARTO's folder beside this one. Never made anew here: an app signed with
+    # another key cannot be installed as an update.
+    $key = Join-Path (Split-Path -Parent $project) 'ARTO\signing.jks'
+    if (-not (Test-Path -LiteralPath $key)) { throw "The signing key is missing: $key. Put the original key back there; a new one would not install as an update." }
     $apk = Join-Path $project "$Name.apk"
     Invoke-BuildTool (Join-Path $buildTools 'apksigner.bat') @('sign','--ks',$key,'--ks-key-alias','dashboard','--ks-pass','pass:android','--key-pass','pass:android','--out',$apk,$aligned)
     Invoke-BuildTool (Join-Path $buildTools 'apksigner.bat') @('verify','--verbose',$apk)
@@ -138,12 +137,10 @@ function Build-SuiteApp($Name, $Folder, [string[]]$Drawables, [string[]]$Assets)
     if (Test-Path -LiteralPath $shared) { Remove-Item -LiteralPath $shared -Recurse -Force }
     New-Item -ItemType Directory -Force "$shared\res\values", "$shared\res\drawable", "$shared\assets" | Out-Null
     Copy-Item -Path (Join-Path $project 'res\values\*.xml') -Destination "$shared\res\values"
-    New-Item -ItemType Directory -Force "$shared\res\values-night" | Out-Null
-    Copy-Item -Path (Join-Path $project 'res\values-night\*.xml') -Destination "$shared\res\values-night"
-    foreach ($drawable in @('carbon_home', 'carbon_settings', 'ic_launcher_background') + $Drawables) {
+    foreach ($drawable in @('carbon_home', 'carbon_information', 'ic_launcher_background') + $Drawables) {
         Copy-Item -LiteralPath (Join-Path $project "res\drawable\$drawable.xml") -Destination "$shared\res\drawable"
     }
-    Copy-Item -Path (Join-Path $project 'assets\IBMPlex*'), (Join-Path $project 'assets\NotoSans*'), (Join-Path $project 'assets\MaterialSymbols-LICENSE.md') -Destination "$shared\assets"
+    Copy-Item -Path (Join-Path $project 'assets\NotoSans*'), (Join-Path $project 'assets\MaterialSymbols-LICENSE.md') -Destination "$shared\assets"
     foreach ($asset in $Assets) { Copy-Item -Path (Join-Path $project "assets\$asset") -Destination "$shared\assets" }
     # Added by jar, as aapt2 writes the folders inside an assets folder with backslashes on Windows.
     $contents = @(if (Test-Path -LiteralPath (Join-Path $app 'assets')) { , @($app, 'assets') })

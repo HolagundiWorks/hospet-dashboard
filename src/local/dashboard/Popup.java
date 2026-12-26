@@ -202,8 +202,6 @@ final class Popup {
         android.widget.ImageView sign=new android.widget.ImageView(activity); sign.setImageDrawable(activity.getDrawable(activity.getResources().getIdentifier(icon,"drawable",activity.getPackageName()))); sign.setColorFilter(Md.ON_SURFACE_VARIANT); whole.addView(sign,new LinearLayout.LayoutParams(dp(activity,32),dp(activity,32)));
         TextView head=text(activity,name,Type.TITLE,Md.ON_SURFACE),more=text(activity,about,Type.BODY,Md.ON_SURFACE_VARIANT); Md.face(head,500); head.setPadding(0,dp(activity,16),0,dp(activity,4)); head.setGravity(Gravity.CENTER); more.setGravity(Gravity.CENTER); more.setMaxWidth(dp(activity,360)); whole.addView(head,new LinearLayout.LayoutParams(-2,-2)); whole.addView(more,new LinearLayout.LayoutParams(-2,-2)); return whole;
     }
-    /** System, light or dark, over the switches of a settings page. `chosen` runs first, to close the page: the screen is built again once nothing is open over it. */
-    static LinearLayout theme(Activity activity,Runnable chosen) { return switcher(activity,Look.NAMES,Look.chosen(activity),at->{ chosen.run(); Look.choose(activity,at); }); }
     /** An icon button, with a name for those who cannot see it and for a long press. */
     static MaterialButton icon(Activity activity,String icon,String name,Runnable click) {
         MaterialButton button=button(activity,"",PLAIN,click); button.setPadding(0,0,0,0); button.setContentDescription(name); button.setTooltipText(name); button.setIcon(activity.getDrawable(activity.getResources().getIdentifier(icon,"drawable",activity.getPackageName())));
@@ -214,7 +212,7 @@ final class Popup {
     }
 
     static Dialog window(Activity activity,int background) {
-        Dialog dialog=new Dialog(activity,Md.dark?android.R.style.Theme_Material_NoActionBar_Fullscreen:android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+        Dialog dialog=new Dialog(activity,android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
         dialog.getWindow().setBackgroundDrawable(new ColorDrawable(background));
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
